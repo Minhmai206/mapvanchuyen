@@ -14,7 +14,7 @@ Nếu mở bằng Live Server hoặc `file://`, ứng dụng vẫn thử gọi t
 
 Ứng dụng dùng một Vercel Function tại `api/index.mjs`; rewrite trong `vercel.json` chuyển mọi đường dẫn `/api/*` tới function này và giữ lại endpoint/query gốc. Phần giao diện tĩnh được phục vụ từ `index.html`. `server.js` xuất handler dùng chung và chỉ mở máy chủ cục bộ khi chạy trực tiếp bằng Node. Function được đặt thời lượng tối đa 60 giây để phục vụ các truy vấn bản đồ có fallback.
 
-Import repo GitHub vào Vercel, dùng cấu hình framework Other và giữ root directory ở thư mục dự án. Không cần build command riêng. Thêm `TOMTOM_API_KEY`, `GROQ_API_KEY` và tùy chọn `GROQ_MODEL` trong Project Settings → Environment Variables cho các môi trường cần dùng. Không tải `.env` lên GitHub. Sau deploy, kiểm tra `/api/health`, `/api/config`, tìm tuyến, giao thông, trạm nhiên liệu và AI; các dịch vụ bên ngoài vẫn cần key hợp lệ và có thể bị giới hạn theo gói.
+Import repo GitHub vào Vercel, dùng cấu hình framework Other và giữ root directory ở thư mục dự án. Không cần build command riêng. Thêm `TOMTOM_API_KEY`, `GROQ_API_KEY` và tùy chọn `GROQ_MODEL` trong Project Settings → Environment Variables cho các môi trường cần dùng. Không tải `.env` lên GitHub. Trình duyệt kiểm tra `/api/health` trên cùng origin, kể cả tên miền Vercel; nếu endpoint không phản hồi thì cần kiểm tra deployment và rewrite trong `vercel.json`. Sau deploy, kiểm tra `/api/health`, `/api/config`, tìm tuyến, giao thông, trạm nhiên liệu và AI; các dịch vụ bên ngoài vẫn cần key hợp lệ và có thể bị giới hạn theo gói.
 
 ## Giao thông trực tiếp
 

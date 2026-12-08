@@ -50,7 +50,7 @@ button.fuel-stop{width:100%;margin:2px 0;text-align:left;background:#fff;color:v
   <summary>Thiết lập giao thông thời gian thực</summary>
   <label for="ttkey">Khóa dịch vụ giao thông và trạm nhiên liệu</label>
   <div class="row"><input id="ttkey" type="password" autocomplete="off" placeholder="Nhập khóa dịch vụ"><button class="g sm" id="saveKey" type="button">Lưu trên máy</button></div>
-  <div class="sub">Có thể đặt khóa an toàn trong file .env để máy chủ sử dụng. Không chép khóa vào mã nguồn hoặc chia sẻ.</div>
+  <div class="sub">Đặt khóa trong .env khi chạy cục bộ hoặc trong Environment Variables trên Vercel. Không chép khóa vào mã nguồn hoặc chia sẻ.</div>
   <div id="keyStatus" class="sub" role="status"></div>
  </details>
  <label for="a">Điểm xuất phát A (địa chỉ hoặc vĩ độ,kinh độ)</label>
@@ -129,15 +129,15 @@ function requestJson(url,timeoutMs,options){
   });
  }).finally(()=>clearTimeout(timer));
 }
-serverConfigReady=requestJson('/api/config',3000).then(config=>{
+serverConfigReady=requestJson('/api/config',8000).then(config=>{
  serverConfig={tomtomConfigured:Boolean(config.tomtomConfigured),groqConfigured:Boolean(config.groqConfigured)};
  serverConfigError='';updateKeyStatus();return serverConfig;
 }).catch(error=>{
  serverConfigError=error.message;updateKeyStatus();return serverConfig;
 });
 async function localApiReady(){
- if(location.protocol==='file:'||!['localhost','127.0.0.1'].includes(location.hostname))return false;
- try{return(await requestJson('/api/health',3000)).ok===true}
+ if(location.protocol==='file:')return false;
+ try{return(await requestJson('/api/health',8000)).ok===true}
  catch{return false}
 }
 async function requestWithFallback(localUrl,directUrl,timeoutMs,options){
@@ -216,7 +216,7 @@ function initMap(){
    if(activeTiles!==layer)return;
    loaded=true;$('mapNotice').style.display='none';
    status(directApiFallback
-    ?'Bản đồ đã tải. Một số phân tích cần khởi động máy chủ cục bộ.'
+    ?'Bản đồ đã tải. Một số tính năng cần API máy chủ của ứng dụng.'
     :'Bản đồ đã tải.');
   });
   layer.on('tileerror',()=>{
@@ -311,7 +311,7 @@ function getTrafficKey(){return $('ttkey').value.trim()}
 function updateKeyStatus(){
  if(serverConfig.tomtomConfigured)$('keyStatus').textContent='Đã nạp khóa an toàn từ cấu hình máy chủ.';
  else if(getTrafficKey())$('keyStatus').textContent='Đã nạp khóa lưu trên thiết bị này.';
- else $('keyStatus').textContent=serverConfigError?'Không đọc được cấu hình máy chủ.':'Chưa cấu hình khóa dịch vụ trong file .env.';
+ else $('keyStatus').textContent=serverConfigError?'Không đọc được cấu hình máy chủ.':'Chưa cấu hình khóa dịch vụ ở máy chủ hoặc thiết bị này.';
 }
 try{
  $('ttkey').value=localStorage.getItem('tomtomTrafficKey')||'';
@@ -589,7 +589,7 @@ async function generateTripReport(route){
  const isCurrent=()=>revision===reportRevision&&isCurrentRoute(route);
  try{
   await serverConfigReady;
-  if(!serverConfig.groqConfigured)throw new Error('Chưa cấu hình AI trong file .env.');
+  if(!serverConfig.groqConfigured)throw new Error('Chưa cấu hình GROQ_API_KEY trong .env hoặc Environment Variables trên Vercel.');
   if(!fuelAnalysisLoaded)await scanFuel(route,false);
   if(!isCurrent())return;
   const pending=[];
@@ -616,9 +616,9 @@ async function askRouteAssistant(route,prompt){
  if(prompt){$('aiQuestion').value=prompt}
  const finalQuestion=prompt||question;
  if(!finalQuestion){output.textContent='Nhập câu hỏi trước khi gửi.';return}
- if(directApiFallback){output.textContent='Trợ lý AI cần máy chủ cục bộ. Chạy node server.js rồi mở http://127.0.0.1:8765.';return}
+ if(directApiFallback){output.textContent='Không kết nối được API của ứng dụng. Kiểm tra deployment và thử mở /api/health.';return}
  await serverConfigReady;
- if(!serverConfig.groqConfigured){output.textContent='Chưa cấu hình AI trong file .env. Cập nhật cấu hình rồi khởi động lại máy chủ.';return}
+ if(!serverConfig.groqConfigured){output.textContent='Chưa cấu hình GROQ_API_KEY trong .env hoặc Environment Variables trên Vercel.';return}
  buttons.forEach(button=>button.disabled=true);output.textContent='Đang phân tích dữ liệu tuyến...';
  try{
   const result=await requestJson('/api/ai/assist',50000,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({question:finalQuestion,context:routeAssistantContext(route)})});
@@ -661,7 +661,7 @@ async function scanInfrastructure(route){
  const output=$('infr'),roadMarkup=routeRoadMarkup(route);
  output.innerHTML=roadMarkup+'<div class="notice">Đang tra cứu cầu, hầm, công trình đang thi công và giao cắt đường sắt...</div>';
  infraLayer.clearLayers();infraMarkers=[];
- if(directApiFallback){infrastructureItems=[];infrastructureLoaded=true;output.innerHTML=roadMarkup+'<div class="notice warn">Tra cứu cầu, hầm và công trình cần máy chủ cục bộ.</div>';return}
+ if(directApiFallback){infrastructureItems=[];infrastructureLoaded=true;output.innerHTML=roadMarkup+'<div class="notice warn">Không kết nối được API của ứng dụng. Kiểm tra deployment và thử mở /api/health.</div>';return}
  try{
   const data=await requestJson('/api/osm/infrastructure',35000,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({points:route.points})});
   if(!isCurrentRoute(route))return;
@@ -713,7 +713,7 @@ async function scanTraffic(route){
  const output=$('trafficOut');
  trafficAnalysisLoaded=false;
  liveTrafficRouteSummary=null;
- if(directApiFallback){output.innerHTML='<div class="notice warn">Phân tích giao thông cần máy chủ cục bộ.</div>';trafficAnalysisLoaded=true;return}
+ if(directApiFallback){output.innerHTML='<div class="notice warn">Không kết nối được API của ứng dụng. Kiểm tra deployment và thử mở /api/health.</div>';trafficAnalysisLoaded=true;return}
  await serverConfigReady;
  if(!isCurrentRoute(route))return;
  const key=getTrafficKey();
@@ -823,7 +823,7 @@ async function scanFuel(route,autoReport=true){
  const revision=fuelInputRevision;
  if(autoReport)reportRevision++;
  fuelAnalysisLoaded=false;
- if(directApiFallback){fuelAnalysisLoaded=true;output.innerHTML='<div class="notice warn">Tra cứu trạm cần khởi động máy chủ cục bộ.</div>';return}
+ if(directApiFallback){fuelAnalysisLoaded=true;output.innerHTML='<div class="notice warn">Không kết nối được API của ứng dụng. Kiểm tra deployment và thử mở /api/health.</div>';return}
  let settings;
  try{settings=fuelSettings()}catch(error){fuelAnalysisLoaded=true;output.innerHTML=`<div class="notice warn">${esc(error.message)}</div>`;return}
  const needed=route.distance/1000*settings.rate/100;
