@@ -396,6 +396,11 @@ async function handleApi(request, response, url) {
       body.key = tomtomKey(body.key);
       validatePoint(body.origin);
       validatePoint(body.destination);
+      if (body.waypoints !== undefined &&
+          (!Array.isArray(body.waypoints) || body.waypoints.length > 8)) {
+        throw new Error('Provide no more than 8 intermediate stops.');
+      }
+      for (const point of body.waypoints || []) validatePoint(point);
       if (!['light', 'heavy', 'special'].includes(body.vehicleType)) {
         throw new Error('Vehicle type is invalid.');
       }
@@ -409,11 +414,9 @@ async function handleApi(request, response, url) {
     }
 
     const travelMode = body.vehicleType === 'light' ? 'car' : 'truck';
-    const upstream = new URL(
-      'https://api.tomtom.com/routing/1/calculateRoute/' +
-      body.origin[0] + ',' + body.origin[1] + ':' +
-      body.destination[0] + ',' + body.destination[1] + '/json'
-    );
+    const locations = [body.origin, ...(body.waypoints || []), body.destination]
+      .map(point => point[0] + ',' + point[1]).join(':');
+    const upstream = new URL('https://api.tomtom.com/routing/1/calculateRoute/' + locations + '/json');
     const parameters = {
       key: body.key,
       routeType: 'fastest',
@@ -676,10 +679,10 @@ async function handleApi(request, response, url) {
     }
 
     const isFuel = url.pathname.endsWith('/fuel');
-    const coords = overpassCoords(body.points, isFuel ? 16 : 24);
+    const coords = overpassCoords(body.points, isFuel ? 16 : 120);
     const query = isFuel
       ? `[out:json][timeout:8];(node(around:800,${coords})["amenity"="fuel"];way(around:800,${coords})["amenity"="fuel"];);out tags center 150;`
-      : `[out:json][timeout:20];(way(around:25,${coords})["bridge"];way(around:25,${coords})["tunnel"];way(around:25,${coords})["construction"];way(around:25,${coords})["highway"="construction"];way(around:25,${coords})["man_made"="bridge"];node(around:25,${coords})["railway"="level_crossing"];);out tags center 120;`;
+      : `[out:json][timeout:20];(way(around:30,${coords})["bridge"];way(around:30,${coords})["tunnel"];way(around:30,${coords})["construction"];way(around:30,${coords})["highway"="construction"];way(around:30,${coords})["man_made"="bridge"];way(around:30,${coords})["highway"]["width"];way(around:30,${coords})["highway"]["maxwidth"];way(around:30,${coords})["highway"]["maxheight"];way(around:30,${coords})["highway"]["maxheight:physical"];way(around:30,${coords})["highway"]["maxweight"];node(around:30,${coords})["railway"="level_crossing"];);out tags center 500;`;
     const key = cacheKey(isFuel ? 'fuel' : 'infrastructure', query);
     if (isFuel) {
       let tomtomWarning = '';
@@ -714,6 +717,72 @@ async function handleApi(request, response, url) {
       sendJson(response, 200, await queryOverpass(query, key));
     } catch (error) {
       sendJson(response, 502, { error: error.message });
+    }
+    return;
+  }
+
+  if (request.method === 'POST' && url.pathname === '/api/osm/rest-stops') {
+    let body;
+    try {
+      body = await readJson(request, 1500000);
+      validatePoints(body.points);
+    } catch (error) {
+      sendJson(response, 400, { error: error.message });
+      return;
+    }
+    const coords = overpassCoords(body.points, 80);
+    const query = `[out:json][timeout:15];(node(around:1200,${coords})["highway"~"^(services|rest_area)$"];way(around:1200,${coords})["highway"~"^(services|rest_area)$"];node(around:1200,${coords})["amenity"="rest_area"];way(around:1200,${coords})["amenity"="rest_area"];);out tags center 300;`;
+    const key = cacheKey('rest-stops', query);
+    try {
+      sendJson(response, 200, await queryOverpass(query, key, 18000));
+    } catch (error) {
+      sendJson(response, 502, { error: error.message });
+    }
+    return;
+  }
+
+  if (request.method === 'POST' && url.pathname === '/api/osm/optimize-stops') {
+    let body;
+    try {
+      body = await readJson(request, 20000);
+      validatePoints(body.points);
+      if (body.points.length < 4 || body.points.length > 10) {
+        throw new Error('Optimization requires 2 to 8 intermediate stops.');
+      }
+    } catch (error) {
+      sendJson(response, 400, { error: error.message });
+      return;
+    }
+    const coordinates = body.points.map(point => point[1] + ',' + point[0]).join(';');
+    const upstream = new URL('https://router.project-osrm.org/trip/v1/driving/' + coordinates);
+    upstream.search = new URLSearchParams({
+      roundtrip: 'false',
+      source: 'first',
+      destination: 'last',
+      overview: 'false',
+      steps: 'false'
+    }).toString();
+    try {
+      const data = await fetchJson(upstream, {}, 15000);
+      if (data.code !== 'Ok' || !Array.isArray(data.waypoints) ||
+          data.waypoints.length !== body.points.length) {
+        throw new Error('OSRM could not optimize this set of stops.');
+      }
+      const orderedInputs = data.waypoints
+        .map((waypoint, inputIndex) => ({ inputIndex, order: Number(waypoint.waypoint_index) }))
+        .sort((a, b) => a.order - b.order);
+      if (orderedInputs.some((item, index) => !Number.isInteger(item.order) || item.order !== index)) {
+        throw new Error('OSRM returned an invalid stop order.');
+      }
+      const waypointOrder = orderedInputs
+        .filter(item => item.inputIndex > 0 && item.inputIndex < body.points.length - 1)
+        .map(item => item.inputIndex - 1);
+      if (waypointOrder.length !== body.points.length - 2) {
+        throw new Error('OSRM returned an incomplete stop order.');
+      }
+      sendJson(response, 200, { waypointOrder });
+    } catch (error) {
+      sendJson(response, 502, { error: 'Could not optimize stop order: ' + error.message });
     }
     return;
   }

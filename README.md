@@ -22,6 +22,12 @@ Import repo GitHub vào Vercel, dùng cấu hình framework Other và giữ root
 
 Key giả lập không thể xác thực. Khi TomTom trả về 401/403, ứng dụng báo rõ lỗi xác thực và dừng các truy vấn Flow còn lại để tránh lặp request bằng key không hợp lệ.
 
+## Nhiều điểm dừng và hồ sơ xe
+
+Thêm tối đa 8 điểm dừng trung gian giữa A và B, rồi dùng nút mũi tên để đổi thứ tự hoặc gọi chức năng tối ưu. Chức năng tối ưu dùng OSRM Trip để đề xuất thứ tự theo quãng đường; thứ tự này không xét kích thước xe hay giao thông trực tiếp. Sau đó tuyến được tính lại theo thứ tự đã chọn và, nếu TomTom được cấu hình, áp dụng các thông số xe tải mà dịch vụ hỗ trợ. Hãy kiểm tra tuyến thực tế trước khi khởi hành.
+
+Hồ sơ phương tiện được lưu trong `localStorage` của trình duyệt trên thiết bị hiện tại; hồ sơ không đồng bộ lên máy chủ hoặc thiết bị khác. Hồ sơ lưu loại xe, tải trọng, chiều cao và thông số nhiên liệu.
+
 ## Trợ lý AI
 
 Trợ lý AI xuất hiện trong chi tiết tuyến sau khi chọn tuyến. Sau khi kiểm tra nhiên liệu, ứng dụng tự thu thập giao thông và công trình nếu chưa có dữ liệu, rồi tổng hợp báo cáo chuyến đi. Báo cáo có quãng đường, thời gian, lộ trình, tốc độ trung bình ước tính hoặc mẫu tốc độ trực tiếp nếu có, kế hoạch nhiên liệu và lưu ý từ dữ liệu công trình. Có thể tạo lại báo cáo bằng nút tương ứng. Các nút tóm tắt công trình và nhiên liệu gửi cho AI những dữ liệu đã tải; AI không tự tạo điểm trên bản đồ hoặc thay đổi tuyến. Câu hỏi và thông tin tuyến đã tổng hợp được gửi tới dịch vụ AI; tọa độ GPS không được gửi. Phản hồi AI được làm sạch định dạng Markdown, nhưng AI có thể sai và không thay thế biển báo hoặc xác minh thực địa. Chỉ cần điền `GROQ_API_KEY` trong `.env`; có thể đổi model bằng `GROQ_MODEL`.
@@ -30,7 +36,7 @@ Trợ lý AI xuất hiện trong chi tiết tuyến sau khi chọn tuyến. Sau 
 
 - Bản đồ: Leaflet, MapLibre GL JS và ô bản đồ OpenStreetMap (cần ghi công OpenStreetMap).
 - Địa điểm: Open-Meteo; tuyến cơ sở: OSRM.
-- Tên đường và chiều dài từng đoạn: các bước chỉ dẫn từ OSRM. Cầu, hầm, công trình đang thi công và giao cắt đường sắt: OpenStreetMap/Overpass. Danh sách đường vẫn hiện khi Overpass quá tải; dữ liệu công trình OSM có thể thiếu/cũ.
+- Tên đường và chiều dài từng đoạn: các bước chỉ dẫn từ dịch vụ định tuyến. Cầu, hầm, công trình đang thi công, giao cắt đường sắt, thông số chiều rộng/chiều cao có gắn thẻ và điểm dừng nghỉ: OpenStreetMap/Overpass. Đây là dữ liệu cộng đồng có thể thiếu, cũ hoặc chưa xác minh; chiều rộng/chiều cao không có dữ liệu không đồng nghĩa là không có giới hạn. Luôn đối chiếu biển báo và nguồn chính thức trước khi đi.
 - Nhiên liệu được ước tính từ mức tiêu hao và dự trữ đã nhập. Nếu đủ nhiên liệu để đến đích mà vẫn giữ mức dự trữ, trạm không được truy vấn hoặc hiển thị. Nếu thiếu, ứng dụng chỉ xét trạm có tên nằm trong tầm nhiên liệu còn lại ước tính; ưu tiên trạm bám tuyến, không hiển thị trạm ngoài tầm. AI xếp hạng tối đa ba trạm, còn khi AI không khả dụng ứng dụng dùng thứ tự dự phòng theo độ bám tuyến và quãng tiếp cận ước tính. Bấm tên trạm trong danh sách để đưa bản đồ tới vị trí đó. Khoảng cách tiếp cận trạm ngoài tuyến là ước tính đường vòng từ khoảng cách bản đồ, không thay thế chỉ đường thực tế.
 - Giao thông thời gian thực yêu cầu TomTom key và kết nối Internet. Flow được lấy tại thời điểm phân tích; thời gian đi cho giờ xuất phát tương lai là ước tính của dịch vụ, không phải dự báo bảo đảm.
 - Mức tiêu hao, nhiên liệu hiện có, dung tích bình và dự trữ là dữ liệu do người dùng nhập; kết quả không thay thế số đo thực tế hoặc xác minh tuyến đường.
