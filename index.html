@@ -621,24 +621,29 @@ async function showRoadDetails(route,name){
  output.innerHTML='<div class="road-info">Đang tra cứu dữ liệu đường "'+esc(name)+'" quanh tuyến...</div>';
  if(directApiFallback){output.innerHTML='<div class="notice warn">Không kết nối được API của ứng dụng để tra dữ liệu đường.</div>';return}
  try{
-  const data=await requestJson('/api/osm/road-details',25000,{
+  const data=await requestJson('/api/osm/road-details',40000,{
    method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({name,points:route.points})
   });
   if(!isCurrentRoute(route)||revision!==roadDetailRevision)return;
   const elements=Array.isArray(data.elements)?data.elements:[];
+  const sourceWarnings=Array.isArray(data.warnings)&&data.warnings.length
+   ?'<div class="notice warn">'+data.warnings.map(esc).join(' ')+'</div>':'';
   if(!elements.length){
    const searchUrl='https://www.openstreetmap.org/search?query='+encodeURIComponent(name);
-   output.innerHTML='<div class="road-info">OpenStreetMap chưa có đoạn đường khớp tên này quanh tuyến; không có thông số xác minh được. <a href="'+searchUrl+'" target="_blank" rel="noopener noreferrer">Mở tìm kiếm OpenStreetMap</a>.</div>'+researchMarkup+officialReferences;
+   output.innerHTML='<div class="road-info">'+esc(data.source||'OpenStreetMap')+' chưa có đoạn đường khớp tên này quanh tuyến; không có thông số xác minh được. <a href="'+searchUrl+'" target="_blank" rel="noopener noreferrer">Mở tìm kiếm OpenStreetMap</a>.</div>'+sourceWarnings+researchMarkup+officialReferences;
    bindResearchButton();
    return;
   }
   const facts=[['width','Chiều rộng (OSM)'],['maxwidth','Giới hạn chiều rộng (OSM)'],['maxheight:physical','Chiều cao tĩnh (OSM)'],['maxheight','Giới hạn chiều cao (OSM)'],['maxweight','Giới hạn tải trọng (OSM)'],['surface','Mặt đường (OSM)'],['smoothness','Độ êm (OSM)'],['lanes','Số làn (OSM)'],['maxspeed','Tốc độ tối đa (OSM)'],['bridge','Cầu (OSM)'],['tunnel','Hầm (OSM)']];
-  output.innerHTML='<div class="notice">Nguồn số đo: OpenStreetMap (dữ liệu cộng đồng), chưa được xác minh bởi cơ quan quản lý đường bộ. Thông số thiếu được ghi rõ, không suy đoán.</div>'+researchMarkup+officialReferences+
+  const hasMeasurements=elements.some(element=>element.tags&&['width','maxwidth','maxheight:physical','maxheight'].some(key=>element.tags[key]));
+  const measurementNotice=hasMeasurements?'':'<div class="notice warn">Nguồn bản đồ không có số đo chiều rộng/chiều cao đã xác minh cho đoạn này. “Chưa có dữ liệu” không có nghĩa là đường không có giới hạn.</div>';
+  output.innerHTML='<div class="notice">Nguồn dữ liệu: '+esc(data.source||'OpenStreetMap')+' (dữ liệu bản đồ cộng đồng), chưa được xác minh bởi cơ quan quản lý đường bộ. Thông số thiếu được ghi rõ, không suy đoán.</div>'+sourceWarnings+measurementNotice+researchMarkup+officialReferences+
    elements.map(element=>{
     const tags=element.tags||{},label=tags.name||tags.ref||name;
     const details=facts.map(([key,title])=>'<div><b>'+esc(title)+':</b> '+esc(tags[key]||'Chưa có dữ liệu')+'</div>').join('');
-    const sourceUrl='https://www.openstreetmap.org/way/'+encodeURIComponent(String(element.id));
-    return'<div class="road-info"><b>'+esc(label)+'</b>'+details+'<a href="'+sourceUrl+'" target="_blank" rel="noopener noreferrer">Nguồn OSM: way '+esc(element.id)+'</a></div>';
+    const osmType=element.type==='node'?'node':element.type==='relation'?'relation':'way';
+    const sourceUrl='https://www.openstreetmap.org/'+osmType+'/'+encodeURIComponent(String(element.id));
+    return'<div class="road-info"><b>'+esc(label)+'</b>'+details+'<a href="'+sourceUrl+'" target="_blank" rel="noopener noreferrer">Nguồn OSM: '+esc(osmType)+' '+esc(element.id)+'</a></div>';
    }).join('');
   bindResearchButton();
  }catch(error){
@@ -865,7 +870,9 @@ async function scanRestStops(route){
  restStopLayer.clearLayers();restStopMarkers=[];restStops=[];
  setDriveData('rest-stops',emptyGeoJSON());
  try{
-  const data=await requestJson('/api/osm/rest-stops',35000,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({points:route.points})});
+  const body={points:route.points},browserKey=serverConfig.tomtomConfigured?'':getTrafficKey();
+  if(browserKey)body.key=browserKey;
+  const data=await requestJson('/api/osm/rest-stops',35000,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});
   if(!isCurrentRoute(route))return;
   const seen=new Set(),stops=[];
   (data.elements||[]).forEach(element=>{
@@ -874,9 +881,9 @@ async function scanRestStops(route){
    const point=[Number(center.lat),Number(center.lon)];
    if(!point.every(Number.isFinite)||Math.abs(point[0])>90||Math.abs(point[1])>180)return;
    const projection=projectToRoute(route,point);
-   if(projection.off>1200||projection.beforeStart||projection.beyondEnd||projection.along>route.distance)return;
-   const id=element.type+':'+element.id;if(seen.has(id))return;seen.add(id);
+   if(projection.off>2000||projection.beforeStart||projection.beyondEnd||projection.along>route.distance)return;
    const name=String(tags.name||tags.brand||'Điểm dừng nghỉ chưa có tên').trim();
+   const id=element.type+':'+element.id;if(seen.has(id)||stops.some(stop=>stop.name===name&&hav(stop.point,point)<150))return;seen.add(id);
    const kind=tags.highway==='services'?'Khu dịch vụ':tags.highway==='rest_area'?'Khu dừng nghỉ':'Điểm nghỉ OSM';
    stops.push({id,name,kind,point,off:projection.off,km:projection.along/1000});
   });
@@ -888,8 +895,9 @@ async function scanRestStops(route){
   });
   setDriveData('rest-stops',restStopGeoJSON());
   const warnings=data.warnings&&data.warnings.length?'<div class="notice warn">'+esc(data.warnings.join(' '))+'</div>':'';
+  const source=esc(data.source||'OpenStreetMap');
   const list=restStops.map((stop,index)=>`<li><button type="button" class="rest-stop" data-rest-stop="${index}"><b>${esc(stop.kind)}: ${esc(stop.name)}</b><br>${stop.km.toFixed(1)} km dọc tuyến · lệch ${Math.round(stop.off)} m</button></li>`).join('');
-  output.innerHTML=warnings+(list?`<div class="notice">Tìm thấy ${restStops.length} điểm nghỉ trong dữ liệu OpenStreetMap gần tuyến. Hãy xác minh giờ mở cửa và khả năng phục vụ trước khi đi.</div><ul class="n">${list}</ul>`:'<div class="notice warn">Không tìm thấy điểm dừng nghỉ có gắn thẻ trong vùng tìm kiếm. Dữ liệu trống không khẳng định rằng tuyến không có điểm nghỉ.</div>');
+  output.innerHTML=warnings+(list?`<div class="notice">Tìm thấy ${restStops.length} điểm nghỉ trong dữ liệu ${source} gần tuyến. Hãy xác minh giờ mở cửa và khả năng phục vụ trước khi đi.</div><ul class="n">${list}</ul>`:`<div class="notice warn">Không tìm thấy điểm dừng nghỉ có gắn thẻ trong dữ liệu ${source} gần tuyến. Dữ liệu trống không khẳng định rằng tuyến không có điểm nghỉ.</div>`);
   output.querySelectorAll('[data-rest-stop]').forEach(button=>button.onclick=()=>focusRestStop(restStops[Number(button.dataset.restStop)]));
  }catch(error){
   if(!isCurrentRoute(route))return;

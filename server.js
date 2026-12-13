@@ -198,6 +198,117 @@ function overpassCoords(points, maximum) {
     .join(',');
 }
 
+function routeBounds(points, marginDegrees) {
+  let minLatitude = 90, minLongitude = 180, maxLatitude = -90, maxLongitude = -180;
+  for (const point of points) {
+    minLatitude = Math.min(minLatitude, point[0]);
+    minLongitude = Math.min(minLongitude, point[1]);
+    maxLatitude = Math.max(maxLatitude, point[0]);
+    maxLongitude = Math.max(maxLongitude, point[1]);
+  }
+  const margin = marginDegrees || 0;
+  return [
+    (minLongitude - margin).toFixed(5),
+    (minLatitude - margin).toFixed(5),
+    (maxLongitude + margin).toFixed(5),
+    (maxLatitude + margin).toFixed(5)
+  ].join(',');
+}
+
+function normalizedRoadName(value) {
+  return String(value || '')
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .replace(/đ/gi, 'd')
+    .toLowerCase()
+    .replace(/[^a-z0-9]/g, '');
+}
+
+function matchesRoadName(name, tags) {
+  const expected = normalizedRoadName(name);
+  if (!expected) return false;
+  return [tags.name, tags.ref, tags.official_name]
+    .some(value => normalizedRoadName(value) === expected);
+}
+
+function distanceFromRouteMeters(points, position) {
+  const longitudeScale = 111320 * Math.cos(position[0] * Math.PI / 180);
+  const latitudeScale = 110574;
+  let closest = Infinity;
+  for (let index = 1; index < points.length; index++) {
+    const a = points[index - 1], b = points[index];
+    const ax = (a[1] - position[1]) * longitudeScale;
+    const ay = (a[0] - position[0]) * latitudeScale;
+    const bx = (b[1] - position[1]) * longitudeScale;
+    const by = (b[0] - position[0]) * latitudeScale;
+    const dx = bx - ax, dy = by - ay;
+    const length = dx * dx + dy * dy;
+    const ratio = length ? Math.max(0, Math.min(1, -(ax * dx + ay * dy) / length)) : 0;
+    closest = Math.min(closest, Math.hypot(ax + ratio * dx, ay + ratio * dy));
+  }
+  return closest;
+}
+
+async function queryPhoton(parameters, key) {
+  const url = new URL('https://photon.komoot.io/api/');
+  url.search = new URLSearchParams(parameters).toString();
+  const cache = cacheKey('photon', key || url.search);
+  const cached = cacheGet(cache);
+  if (cached) return cached;
+  const data = await fetchJson(url, {
+    headers: {
+      'Accept': 'application/geo+json, application/json',
+      'User-Agent': 'TransportRoutePlanner/1.0 (OpenStreetMap route lookup)'
+    }
+  }, 12000);
+  if (!data || data.type !== 'FeatureCollection' || !Array.isArray(data.features)) {
+    throw new Error('Photon returned an invalid feature collection.');
+  }
+  cacheSet(cache, data, 5 * 60 * 1000);
+  return data;
+}
+
+function photonOsmElements(data, allowedTags) {
+  const elements = [];
+  const seen = new Set();
+  for (const feature of data.features) {
+    const properties = feature && feature.properties || {};
+    const geometry = feature && feature.geometry || {};
+    const coordinates = geometry.coordinates;
+    if (!Array.isArray(coordinates) || coordinates.length < 2) continue;
+    const longitude = Number(coordinates[0]), latitude = Number(coordinates[1]);
+    if (!Number.isFinite(latitude) || !Number.isFinite(longitude) ||
+        Math.abs(latitude) > 90 || Math.abs(longitude) > 180) continue;
+    const osmKey = properties.osm_key;
+    const osmValue = properties.osm_value;
+    if (allowedTags && !allowedTags.has(osmKey + ':' + osmValue)) continue;
+    const osmId = properties.osm_id;
+    const osmType = properties.osm_type;
+    if (!Number.isSafeInteger(Number(osmId)) || !['N', 'W', 'R'].includes(osmType)) continue;
+    const id = osmType + ':' + osmId;
+    if (seen.has(id)) continue;
+    seen.add(id);
+    const tags = properties.extra && typeof properties.extra === 'object'
+      ? { ...properties.extra } : {};
+    if (osmKey && osmValue) tags[osmKey] = osmValue;
+    if (typeof properties.name === 'string' && properties.name) tags.name = properties.name;
+    if (typeof properties.countrycode === 'string') tags.countrycode = properties.countrycode;
+    const element = {
+      type: osmType === 'N' ? 'node' : osmType === 'W' ? 'way' : 'relation',
+      id: Number(osmId),
+      tags
+    };
+    if (element.type === 'node') {
+      element.lat = latitude;
+      element.lon = longitude;
+    } else {
+      element.center = { lat: latitude, lon: longitude };
+    }
+    elements.push(element);
+  }
+  return elements;
+}
+
 async function queryOverpass(query, key, requestTimeoutMs) {
   const cached = cacheGet(key);
   if (cached) return cached;
@@ -866,13 +977,50 @@ async function handleApi(request, response, url) {
       sendJson(response, 400, { error: error.message });
       return;
     }
+    let photonResult = null;
+    let photonError = null;
+    try {
+      const bounds = routeBounds(body.points, 0.02);
+      const photonData = await queryPhoton({
+        include: 'osm.highway.rest_area,osm.highway.services,osm.amenity.rest_area',
+        bbox: bounds,
+        limit: '50'
+      }, 'rest-stops:' + bounds);
+      photonResult = {
+        elements: photonOsmElements(photonData, new Set([
+          'highway:rest_area',
+          'highway:services',
+          'amenity:rest_area'
+        ])),
+        source: 'Photon/OpenStreetMap',
+        warnings: []
+      };
+      if (photonResult.elements.length) {
+        sendJson(response, 200, photonResult);
+        return;
+      }
+    } catch (error) {
+      photonError = error;
+    }
+
     const coords = overpassCoords(body.points, 80);
-    const query = `[out:json][timeout:15];(node(around:1200,${coords})["highway"~"^(services|rest_area)$"];way(around:1200,${coords})["highway"~"^(services|rest_area)$"];node(around:1200,${coords})["amenity"="rest_area"];way(around:1200,${coords})["amenity"="rest_area"];);out tags center 300;`;
+    const query = `[out:json][timeout:5];(node(around:2000,${coords})["highway"~"^(services|rest_area)$"];way(around:2000,${coords})["highway"~"^(services|rest_area)$"];node(around:2000,${coords})["amenity"="rest_area"];way(around:2000,${coords})["amenity"="rest_area"];);out tags center 300;`;
     const key = cacheKey('rest-stops', query);
     try {
-      sendJson(response, 200, await queryOverpass(query, key, 18000));
+      const data = await queryOverpass(query, key, 4000);
+      sendJson(response, 200, { ...data, source: 'OpenStreetMap/Overpass', warnings: photonError ? [photonError.message] : [] });
     } catch (error) {
-      sendJson(response, 502, { error: error.message });
+      if (photonResult) {
+        sendJson(response, 200, {
+          ...photonResult,
+          warnings: ['Photon không ghi nhận điểm nghỉ trong phạm vi tuyến.', 'Overpass fallback không khả dụng: ' + error.message]
+        });
+        return;
+      }
+      sendJson(response, 502, {
+        error: 'Photon and Overpass rest-stop lookup failed: ' +
+          [photonError && photonError.message, error.message].filter(Boolean).join(' | ')
+      });
     }
     return;
   }
@@ -890,15 +1038,70 @@ async function handleApi(request, response, url) {
       sendJson(response, 400, { error: error.message });
       return;
     }
-    const coords = overpassCoords(body.points, 100);
+    const coords = overpassCoords(body.points, 500);
     const name = JSON.stringify(body.name.trim());
-    const query = `[out:json][timeout:12];(way(around:60,${coords})["highway"]["name"=${name}];way(around:60,${coords})["highway"]["ref"=${name}];way(around:60,${coords})["highway"]["official_name"=${name}];);out tags center 100;`;
+    const query = `[out:json][timeout:5];(way(around:150,${coords})["highway"]["name"=${name}];way(around:150,${coords})["highway"]["ref"=${name}];way(around:150,${coords})["highway"]["official_name"=${name}];);out tags center 200;`;
     const key = cacheKey('road-details', query);
+    let overpassError = null;
     try {
-      const data = await queryOverpass(query, key, 15000);
-      sendJson(response, 200, { ...data, source: 'OpenStreetMap', matchedName: body.name.trim() });
+      const data = await queryOverpass(query, key, 4000);
+      if (data.elements.length) {
+        sendJson(response, 200, { ...data, source: 'OpenStreetMap/Overpass', matchedName: body.name.trim() });
+        return;
+      }
     } catch (error) {
-      sendJson(response, 502, { error: error.message });
+      overpassError = error;
+    }
+
+    try {
+      const bounds = routeBounds(body.points, 0.02);
+      const photonData = await queryPhoton({
+        q: body.name.trim(),
+        bbox: bounds,
+        layer: 'street',
+        countrycode: 'VN',
+        limit: '50',
+        dedupe: '0'
+      }, 'road-details:' + body.name.trim() + ':' + bounds);
+      const candidates = photonOsmElements(photonData).filter(element => {
+        const position = element.type === 'node'
+          ? [element.lat, element.lon]
+          : [element.center.lat, element.center.lon];
+        return element.tags.highway && distanceFromRouteMeters(body.points, position) <= 200;
+      });
+      const exactMatches = candidates.filter(element => matchesRoadName(body.name, element.tags));
+      const elements = exactMatches.length ? exactMatches : candidates.map(element => {
+        const tags = { ...element.tags };
+        ['width', 'maxwidth', 'maxheight', 'maxheight:physical', 'maxweight']
+          .forEach(key => delete tags[key]);
+        return { ...element, tags, candidate: true };
+      });
+      const warnings = overpassError
+        ? ['Overpass tạm thời không khả dụng; kết quả Photon chỉ có các thẻ được nguồn này cung cấp.']
+        : [];
+      if (!exactMatches.length && elements.length) {
+        warnings.push('Photon chỉ tìm thấy tên đường gần tuyến; chưa xác nhận đây là đúng đoạn đã chọn nên không gán thông số kích thước.');
+      }
+      sendJson(response, 200, {
+        elements,
+        source: 'Photon/OpenStreetMap',
+        matchedName: body.name.trim(),
+        warnings
+      });
+    } catch (photonError) {
+      if (!overpassError) {
+        sendJson(response, 200, {
+          elements: [],
+          source: 'OpenStreetMap/Overpass',
+          matchedName: body.name.trim(),
+          warnings: ['Không tìm thấy đoạn đường khớp tên có dữ liệu gắn thẻ.']
+        });
+        return;
+      }
+      sendJson(response, 502, {
+        error: 'Overpass and Photon road lookup failed: ' +
+          [overpassError.message, photonError.message].join(' | ')
+      });
     }
     return;
   }
