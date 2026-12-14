@@ -124,7 +124,7 @@ function status(message,isError){
 let map=null,routeLayer=null,infraLayer=null,fuelLayer=null,restStopLayer=null,trafficLayer=null,routeLines=[],markers=[],infraMarkers=[],fuelMarkers=[],restStopMarkers=[],routes=[],selected=-1,pick=null;
 let nav=null,positionMarker=null,watch=null,simTimer=null,voice=false,lastStep=-1,driveMap=null,driveMapReady=false;
 let headingUp=true,threeDimensional=true,fuelStations=[],restStops=[],trafficSegments=[],liveTrafficRouteSummary=null,infrastructureData={type:'FeatureCollection',features:[]};
-let directApiFallback=false,serverConfig={tomtomConfigured:false,groqConfigured:false,braveSearchConfigured:false},serverConfigError='',serverConfigReady=Promise.resolve();
+let directApiFallback=false,serverConfig={tomtomConfigured:false,groqConfigured:false},serverConfigError='',serverConfigReady=Promise.resolve();
 let infrastructureItems=[],infrastructureLoaded=false,trafficAnalysisLoaded=false,fuelAnalysisLoaded=false,fuelInputRevision=0,reportRevision=0,roadDetailRevision=0,roadResearchRevision=0;
 let routeSearchNotice='';
 const MAX_WAYPOINTS=8,VEHICLE_PROFILE_KEY='transportVehicleProfiles',VEHICLE_PROFILE_PREFIX='profile:';
@@ -143,7 +143,7 @@ function requestJson(url,timeoutMs,options){
  }).finally(()=>clearTimeout(timer));
 }
 serverConfigReady=requestJson('/api/config',8000).then(config=>{
- serverConfig={tomtomConfigured:Boolean(config.tomtomConfigured),groqConfigured:Boolean(config.groqConfigured),braveSearchConfigured:Boolean(config.braveSearchConfigured)};
+ serverConfig={tomtomConfigured:Boolean(config.tomtomConfigured),groqConfigured:Boolean(config.groqConfigured)};
  serverConfigError='';updateKeyStatus();return serverConfig;
 }).catch(error=>{
  serverConfigError=error.message;updateKeyStatus();return serverConfig;
@@ -612,7 +612,7 @@ function routeRoadMarkup(route){
 async function showRoadDetails(route,name){
  const output=$('roadDetailOut'),revision=++roadDetailRevision;
  roadResearchRevision++;
- const researchMarkup='<div class="road-info"><button type="button" class="g" data-road-research>AI tra cứu nguồn chính thức</button><div data-road-research-output class="sub" aria-live="polite"></div></div>';
+ const researchMarkup='<div class="road-info"><button type="button" class="g" data-road-research>AI tra cứu chiều rộng / chiều cao</button><div class="sub">Tìm kiếm web bằng Groq; chỉ gửi tên đường, không gửi tọa độ. Số liệu chỉ được hiển thị khi AI kèm liên kết nguồn chính thức.</div><div data-road-research-output class="sub" aria-live="polite"></div></div>';
  const bindResearchButton=()=>{
   const button=output.querySelector('[data-road-research]');
   button.addEventListener('click',()=>researchRoadDetails(name,output,button));
@@ -634,8 +634,8 @@ async function showRoadDetails(route,name){
    bindResearchButton();
    return;
   }
-  const facts=[['width','Chiều rộng (OSM)'],['maxwidth','Giới hạn chiều rộng (OSM)'],['maxheight:physical','Chiều cao tĩnh (OSM)'],['maxheight','Giới hạn chiều cao (OSM)'],['maxweight','Giới hạn tải trọng (OSM)'],['surface','Mặt đường (OSM)'],['smoothness','Độ êm (OSM)'],['lanes','Số làn (OSM)'],['maxspeed','Tốc độ tối đa (OSM)'],['bridge','Cầu (OSM)'],['tunnel','Hầm (OSM)']];
-  const hasMeasurements=elements.some(element=>element.tags&&['width','maxwidth','maxheight:physical','maxheight'].some(key=>element.tags[key]));
+  const facts=[['width','Chiều rộng mặt đường (OSM)'],['maxheight:physical','Chiều cao tĩnh không (OSM)']];
+  const hasMeasurements=elements.some(element=>element.tags&&['width','maxheight:physical'].some(key=>element.tags[key]));
   const measurementNotice=hasMeasurements?'':'<div class="notice warn">Nguồn bản đồ không có số đo chiều rộng/chiều cao đã xác minh cho đoạn này. “Chưa có dữ liệu” không có nghĩa là đường không có giới hạn.</div>';
   output.innerHTML='<div class="notice">Nguồn dữ liệu: '+esc(data.source||'OpenStreetMap')+' (dữ liệu bản đồ cộng đồng), chưa được xác minh bởi cơ quan quản lý đường bộ. Thông số thiếu được ghi rõ, không suy đoán.</div>'+sourceWarnings+measurementNotice+researchMarkup+officialReferences+
    elements.map(element=>{
@@ -660,7 +660,6 @@ async function researchRoadDetails(name,container,button){
  try{
   await serverConfigReady;
   if(directApiFallback)throw new Error('Không kết nối được API của ứng dụng.');
-  if(!serverConfig.braveSearchConfigured)throw new Error('Chưa cấu hình BRAVE_SEARCH_API_KEY trên máy chủ hoặc Vercel.');
   if(!serverConfig.groqConfigured)throw new Error('Chưa cấu hình GROQ_API_KEY trên máy chủ hoặc Vercel.');
   const result=await requestJson('/api/ai/road-research',45000,{
    method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({name})
@@ -669,12 +668,12 @@ async function researchRoadDetails(name,container,button){
   const allowedSource=source=>{
    try{
     const url=new URL(source.url);
-    return url.protocol==='https:'&&(url.hostname.endsWith('.gov.vn')||url.hostname==='chinhphu.vn'||url.hostname.endsWith('.chinhphu.vn'));
+    return url.protocol==='https:'&&(url.hostname==='gov.vn'||url.hostname.endsWith('.gov.vn')||url.hostname==='chinhphu.vn'||url.hostname.endsWith('.chinhphu.vn'));
    }catch{return false}
   };
   const sources=Array.isArray(result.sources)?result.sources.filter(allowedSource):[];
-  output.innerHTML='<div class="road-info">'+esc(result.answer||'Không có nội dung tổng hợp.')+'</div>'+
-   (sources.length?sources.map((source,index)=>'<div class="road-info"><b>Nguồn ['+(index+1)+']: '+esc(source.title)+'</b><br>'+esc((source.snippets||[]).join(' '))+'<br><a href="'+esc(source.url)+'" target="_blank" rel="noopener noreferrer">Mở nguồn chính thức</a></div>').join(''):'<div class="notice">Không có đoạn trích từ nguồn chính thức để xác minh thông số.</div>');
+  output.innerHTML='<div class="road-info" style="white-space:pre-wrap"><b>'+esc(result.provider||'AI tra cứu web')+'</b>\n'+esc(result.answer||'Không có nội dung tổng hợp.')+'</div>'+
+   (sources.length?sources.map((source,index)=>'<div class="road-info"><b>Nguồn ['+(index+1)+']: '+esc(source.title)+'</b><br><a href="'+esc(source.url)+'" target="_blank" rel="noopener noreferrer">Mở nguồn chính thức</a></div>').join(''):'<div class="notice">Không có liên kết nguồn chính thức để xác minh thông số. Không sử dụng số đo nếu thiếu nguồn.</div>');
  }catch(error){
   if(revision===roadResearchRevision&&container.isConnected)output.textContent='Không tra cứu được: '+friendlyError(error,'Dịch vụ tìm kiếm tạm thời không phản hồi.');
  }finally{

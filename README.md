@@ -4,7 +4,7 @@
 
 1. Cài Node.js 18 trở lên.
 2. Mở PowerShell trong thư mục dự án.
-3. Điền `TOMTOM_API_KEY` và `GROQ_API_KEY` trong file `.env`; model Groq mặc định là `openai/gpt-oss-20b`. Tính năng AI tra cứu web nguồn chính thức cần thêm `BRAVE_SEARCH_API_KEY`.
+3. Điền `TOMTOM_API_KEY` và `GROQ_API_KEY` trong file `.env`; model Groq mặc định là `openai/gpt-oss-20b`. AI tra cứu chiều rộng/chiều cao dùng tìm kiếm web tích hợp của Groq, không cần khóa Brave riêng.
 4. Chạy `node server.js` (khởi động lại sau mỗi lần đổi key).
 5. Mở `http://127.0.0.1:8765` trong trình duyệt để dùng đầy đủ tính năng.
 
@@ -14,7 +14,7 @@ Nếu mở bằng Live Server hoặc `file://`, ứng dụng vẫn thử gọi t
 
 Ứng dụng dùng một Vercel Function tại `api/index.mjs`; rewrite trong `vercel.json` chuyển mọi đường dẫn `/api/*` tới function này và giữ lại endpoint/query gốc. Phần giao diện tĩnh được phục vụ từ `index.html`. `server.js` xuất handler dùng chung và chỉ mở máy chủ cục bộ khi chạy trực tiếp bằng Node. Function được đặt thời lượng tối đa 60 giây để phục vụ các truy vấn bản đồ có fallback.
 
-Import repo GitHub vào Vercel, dùng cấu hình framework Other và giữ root directory ở thư mục dự án. Không cần build command riêng. Thêm `TOMTOM_API_KEY`, `GROQ_API_KEY`, `BRAVE_SEARCH_API_KEY` và tùy chọn `GROQ_MODEL` trong Project Settings → Environment Variables cho các môi trường cần dùng. Brave key dùng cho AI tra cứu web nguồn chính thức; tạo key tại [Brave Search API](https://brave.com/search/api/). Trang hiện công bố tối đa 20 USD tín dụng gọi miễn phí mỗi tháng; hạn mức/điều khoản có thể thay đổi. Không tải `.env` lên GitHub. Trình duyệt kiểm tra `/api/health` trên cùng origin, kể cả tên miền Vercel; nếu endpoint không phản hồi thì cần kiểm tra deployment và rewrite trong `vercel.json`. Sau deploy, kiểm tra `/api/health`, `/api/config`, tìm tuyến, giao thông, trạm nhiên liệu và AI; các dịch vụ bên ngoài vẫn cần key hợp lệ và có thể bị giới hạn theo gói.
+Import repo GitHub vào Vercel, dùng cấu hình framework Other và giữ root directory ở thư mục dự án. Không cần build command riêng. Thêm `TOMTOM_API_KEY`, `GROQ_API_KEY` và tùy chọn `GROQ_MODEL` trong Project Settings → Environment Variables cho các môi trường cần dùng. AI tra cứu đường sử dụng browser search tích hợp của Groq, không cần `BRAVE_SEARCH_API_KEY`. Không tải `.env` lên GitHub. Trình duyệt kiểm tra `/api/health` trên cùng origin, kể cả tên miền Vercel; nếu endpoint không phản hồi thì cần kiểm tra deployment và rewrite trong `vercel.json`. Sau deploy, kiểm tra `/api/health`, `/api/config`, tìm tuyến, giao thông, trạm nhiên liệu và AI; các dịch vụ bên ngoài vẫn cần key hợp lệ và có thể bị giới hạn theo gói.
 
 ## Giao thông trực tiếp
 
@@ -32,7 +32,7 @@ Hồ sơ phương tiện được lưu trong `localStorage` của trình duyệt
 
 Trợ lý AI xuất hiện trong chi tiết tuyến sau khi chọn tuyến. Sau khi kiểm tra nhiên liệu, ứng dụng tự thu thập giao thông và công trình nếu chưa có dữ liệu, rồi tổng hợp báo cáo chuyến đi. Báo cáo có quãng đường, thời gian, lộ trình, tốc độ trung bình ước tính hoặc mẫu tốc độ trực tiếp nếu có, kế hoạch nhiên liệu và lưu ý từ dữ liệu công trình. Có thể tạo lại báo cáo bằng nút tương ứng. Các nút tóm tắt công trình và nhiên liệu gửi cho AI những dữ liệu đã tải; AI không tự tạo điểm trên bản đồ hoặc thay đổi tuyến. Câu hỏi và thông tin tuyến đã tổng hợp được gửi tới dịch vụ AI; tọa độ GPS không được gửi. Phản hồi AI được làm sạch định dạng Markdown, nhưng AI có thể sai và không thay thế biển báo hoặc xác minh thực địa. Chỉ cần điền `GROQ_API_KEY` trong `.env`; có thể đổi model bằng `GROQ_MODEL`.
 
-Bấm một tên đường trong danh sách để mở dữ liệu OSM, sau đó chọn “AI tra cứu nguồn chính thức” để tìm kết quả web từ các tên miền `.gov.vn` và `chinhphu.vn`. Ứng dụng gửi tên đường (không gửi tọa độ tuyến) tới Brave Search API và dùng Groq tổng hợp các đoạn trích; nguồn và liên kết được hiển thị để đối chiếu. Tra cứu này cần cả `BRAVE_SEARCH_API_KEY` và `GROQ_API_KEY`. Nếu không tìm thấy nguồn có số đo đúng công trình/đoạn đường thì hệ thống phải báo chưa xác minh, không suy ra số đo từ quy định chung. Kết quả tìm kiếm/AI không thay thế hồ sơ kỹ thuật, biển báo hoặc xác nhận của đơn vị quản lý.
+Bấm một tên đường trong danh sách để xem hai thông số: chiều rộng mặt đường và chiều cao tĩnh không. Dữ liệu OSM được đánh dấu riêng; chọn “AI tra cứu chiều rộng / chiều cao” để Groq tìm web bằng model `openai/gpt-oss-20b` và yêu cầu chỉ dựa vào nguồn chính thức Việt Nam. Ứng dụng chỉ gửi tên đường, không gửi tọa độ tuyến. Tra cứu AI cần `GROQ_API_KEY`, không cần `BRAVE_SEARCH_API_KEY`. Các số đo chỉ được hiển thị khi AI kèm liên kết nguồn chính thức; nếu không có liên kết, ứng dụng báo chưa xác minh. Tên đường có thể trùng ở nhiều địa phương, và AI có thể sai; kết quả không thay thế hồ sơ kỹ thuật, biển báo hoặc xác nhận của đơn vị quản lý. Không coi quy chuẩn chung là số đo của một đoạn đường.
 
 ## Nguồn dữ liệu và giới hạn
 
