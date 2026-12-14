@@ -27,7 +27,7 @@ async function requestRoadResearch(name) {
   return { statusCode, body: JSON.parse(responseBody) };
 }
 
-test('road research uses Groq browser search without a Brave key and returns official links', async t => {
+test('road research uses Groq browser search and returns only sourced measurements', async t => {
   const originalFetch = global.fetch;
   const originalGroqKey = process.env.GROQ_API_KEY;
   const originalBraveKey = process.env.BRAVE_SEARCH_API_KEY;
@@ -48,7 +48,7 @@ test('road research uses Groq browser search without a Brave key and returns off
     return new Response(JSON.stringify({
       choices: [{
         message: {
-          content: 'Chiều rộng mặt đường: Chưa tìm thấy.\nChiều cao tĩnh không: 4,5 m [1].\nNguồn: https://drvn.gov.vn/du-lieu-thu-nghiem'
+          content: 'Kết quả tra cứu chính thức:\nChiều rộng mặt đường: Chưa tìm thấy.\nChiều cao tĩnh không: 4,5 m [1]\nNguồn [1]: https://drvn.gov.vn/du-lieu-thu-nghiem'
         }
       }]
     }), { status: 200 });
@@ -57,8 +57,7 @@ test('road research uses Groq browser search without a Brave key and returns off
   const result = await requestRoadResearch('Đường thử nghiệm chính thức');
 
   assert.equal(result.statusCode, 200);
-  assert.equal(result.body.provider, 'Groq Browser Search');
-  assert.match(result.body.answer, /Chiều cao tĩnh không/);
+  assert.equal(result.body.answer, 'Chiều cao tĩnh không: 4,5 m [1]');
   assert.deepEqual(result.body.sources.map(source => source.url), [
     'https://drvn.gov.vn/du-lieu-thu-nghiem'
   ]);
@@ -87,6 +86,29 @@ test('road research withholds dimensions when no official source link is returne
 
   assert.equal(result.statusCode, 200);
   assert.deepEqual(result.body.sources, []);
-  assert.match(result.body.answer, /Không hiển thị số đo/);
+  assert.equal(result.body.answer, 'Dữ liệu chưa được cập nhật trên hệ thống quốc gia.');
   assert.doesNotMatch(result.body.answer, /4,5 m|8 m/);
+});
+
+test('road research reports missing national data when official pages contain no measurements', async t => {
+  const originalFetch = global.fetch;
+  const originalGroqKey = process.env.GROQ_API_KEY;
+  t.after(() => {
+    global.fetch = originalFetch;
+    if (originalGroqKey === undefined) delete process.env.GROQ_API_KEY;
+    else process.env.GROQ_API_KEY = originalGroqKey;
+  });
+
+  process.env.GROQ_API_KEY = 'test-key';
+  global.fetch = async () => new Response(JSON.stringify({
+    choices: [{
+      message: { content: 'Không tìm thấy thông số cho đường này.\nNguồn: https://drvn.gov.vn/' }
+    }]
+  }), { status: 200 });
+
+  const result = await requestRoadResearch('Đường thử nghiệm chưa cập nhật');
+
+  assert.equal(result.statusCode, 200);
+  assert.deepEqual(result.body.sources, []);
+  assert.equal(result.body.answer, 'Dữ liệu chưa được cập nhật trên hệ thống quốc gia.');
 });

@@ -7,8 +7,8 @@
 <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
 <link rel="stylesheet" href="https://unpkg.com/maplibre-gl@5.0.0/dist/maplibre-gl.css">
 <style>
-:root{--bg:#f4f3ea;--ink:#1c2820;--mut:#667064;--ol:#4a5d38;--ol2:#2f3d24;--al:#b3441f;--ln:#cfcdbd}
-*{box-sizing:border-box}html,body{margin:0;height:100%;font:14px/1.45 "Segoe UI",system-ui,sans-serif;color:var(--ink);background:var(--bg)}
+:root{--bg:#f3f6f2;--ink:#17231b;--mut:#68756b;--ol:#56754a;--ol2:#304b34;--al:#b54736;--ln:#dce5dc;--panel:#fff;--shadow:0 10px 30px rgba(34,55,39,.08)}
+*{box-sizing:border-box}html,body{margin:0;height:100%;font:14px/1.45 Inter,"Segoe UI",Roboto,Arial,sans-serif;color:var(--ink);background:var(--bg)}
 #app{display:flex;height:100%}#side{width:430px;max-width:100%;overflow-y:auto;background:var(--bg);border-right:2px solid var(--ol2);padding:14px}#map{flex:1;position:relative;min-width:0}
 #leafletMap,#driveMap{position:absolute;inset:0}#driveMap{display:none}
 h1{font-size:18px;margin:0 0 2px;color:var(--ol2)}h2{font-size:14px;margin:14px 0 6px;color:var(--ol2);border-bottom:1px solid var(--ln);padding-bottom:3px}
@@ -40,6 +40,32 @@ button.fuel-stop{width:100%;margin:2px 0;text-align:left;background:#fff;color:v
 #nav .bt{display:flex;gap:6px;margin-top:8px;flex-wrap:wrap}#nav button{background:#fff;color:var(--ol2);padding:7px 10px;min-height:42px;font-size:12.5px}#nav .off{background:var(--al);padding:3px 8px;border-radius:3px;margin-top:6px;display:none}#nav .nav-status{display:none;margin-top:6px;padding:6px 8px;border-radius:4px;background:#ffe7df;color:#68210d;font-size:13px}
 #mapNotice{position:absolute;z-index:500;inset:0;display:grid;place-items:center;padding:24px;text-align:center;background:#e8e7dc;color:var(--ink)}
 .poi{font-size:12px;line-height:1.35}.notice{padding:8px;border-radius:4px;background:#fff;border-left:4px solid var(--ol);margin:6px 0}.notice.warn{border-color:var(--al)}
+#side{background:linear-gradient(180deg,#f7f9f6 0%,#eef3ee 100%);border-right:1px solid var(--ln);padding:18px;box-shadow:4px 0 24px rgba(31,53,37,.06)}
+h1{font-size:19px;letter-spacing:-.25px}h2{font-size:14px;font-weight:700;letter-spacing:.1px;margin-top:18px;padding-bottom:6px}
+input,select,textarea{border-color:var(--ln);border-radius:9px;padding:9px 10px;transition:border-color .18s,box-shadow .18s}
+input:focus,select:focus,textarea:focus{border-color:#7e9a72;box-shadow:0 0 0 3px rgba(86,117,74,.12)}
+button{border-radius:9px;min-height:36px;font-weight:600;transition:background .18s,color .18s,transform .18s,box-shadow .18s}
+button:hover{transform:translateY(-1px);box-shadow:0 5px 12px rgba(36,60,40,.12)}
+button:active{transform:translateY(0)}button.big{border-radius:11px;box-shadow:0 7px 16px rgba(48,75,52,.16)}
+details{border-color:var(--ln);border-radius:12px;padding:10px 12px;box-shadow:0 3px 12px rgba(34,55,39,.04)}
+summary{padding:2px 0;font-size:13px}
+.card{border-color:var(--ln);border-left-width:4px;border-radius:11px;padding:10px 12px;box-shadow:0 3px 12px rgba(34,55,39,.04);transition:transform .18s,box-shadow .18s}
+.card:hover{transform:translateY(-2px);box-shadow:var(--shadow)}.card.sel{box-shadow:0 0 0 2px var(--ol) inset,0 6px 18px rgba(34,55,39,.1)}
+.kv{border-color:var(--ln);border-radius:10px;padding:9px 10px;box-shadow:0 2px 9px rgba(34,55,39,.035)}
+.road-item{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:8px 10px;border-radius:9px;font-weight:500;transition:background .18s,transform .18s}
+.road-item:hover{background:#e8f0e7;transform:translateX(2px)}
+.road-item-note{flex:none;color:var(--mut);font-size:11px;font-weight:600}
+.road-ai-card{margin:12px 0;padding:14px 15px;border:1px solid #d5e2d4;border-radius:13px;background:linear-gradient(145deg,#fff 0%,#f7faf6 100%);box-shadow:var(--shadow);animation:riseIn .32s ease-out both}
+.road-ai-title{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:8px;font-size:14px;font-weight:700;color:var(--ol2)}
+.road-ai-badge{padding:3px 8px;border-radius:999px;background:#e6f0e4;color:var(--ol2);font-size:11px;font-weight:700}
+.road-ai-result{margin:0;color:var(--ink);font-size:14px;line-height:1.6;white-space:pre-line}
+.road-ai-sources{display:flex;flex-wrap:wrap;gap:7px;margin-top:10px}
+.road-ai-source{display:inline-flex;align-items:center;gap:5px;padding:5px 9px;border:1px solid var(--ln);border-radius:8px;background:#fff;color:var(--ol2);font-size:12px;text-decoration:none}
+.road-ai-source:hover{background:#eef5eb;border-color:#a9c1a4}
+#det>h2,#det>.grid,#det>details,#det>.row,#det>.sub,#det>button,#det>.notice,#det>ul{animation:riseIn .32s ease-out both}
+#det>h2{animation-delay:.02s}#det>.grid{animation-delay:.05s}#det>details{animation-delay:.08s}
+@keyframes riseIn{from{opacity:0;transform:translateY(9px)}to{opacity:1;transform:translateY(0)}}
+@media(prefers-reduced-motion:reduce){*,*::before,*::after{animation-duration:.01ms!important;animation-iteration-count:1!important;scroll-behavior:auto!important;transition-duration:.01ms!important}}
 @media(max-width:800px){#app{flex-direction:column-reverse}#side{width:100%;height:58%;border-right:0;border-top:2px solid var(--ol2)}#map{height:42%;flex:none}}
 #app.navigating #side{display:none}
 #app.navigating #map{height:100%;min-height:0}
@@ -125,7 +151,7 @@ let map=null,routeLayer=null,infraLayer=null,fuelLayer=null,restStopLayer=null,t
 let nav=null,positionMarker=null,watch=null,simTimer=null,voice=false,lastStep=-1,driveMap=null,driveMapReady=false;
 let headingUp=true,threeDimensional=true,fuelStations=[],restStops=[],trafficSegments=[],liveTrafficRouteSummary=null,infrastructureData={type:'FeatureCollection',features:[]};
 let directApiFallback=false,serverConfig={tomtomConfigured:false,groqConfigured:false},serverConfigError='',serverConfigReady=Promise.resolve();
-let infrastructureItems=[],infrastructureLoaded=false,trafficAnalysisLoaded=false,fuelAnalysisLoaded=false,fuelInputRevision=0,reportRevision=0,roadDetailRevision=0,roadResearchRevision=0;
+let infrastructureItems=[],trafficAnalysisLoaded=false,fuelAnalysisLoaded=false,fuelInputRevision=0,reportRevision=0,roadDetailRevision=0,roadResearchRevision=0;
 let routeSearchNotice='';
 const MAX_WAYPOINTS=8,VEHICLE_PROFILE_KEY='transportVehicleProfiles',VEHICLE_PROFILE_PREFIX='profile:';
 const geocodeCache=new Map();
@@ -410,7 +436,7 @@ function clearInfrastructure(){
  if(infraLayer)infraLayer.clearLayers();infraMarkers=[];
  if(fuelLayer)fuelLayer.clearLayers();fuelMarkers=[];fuelStations=[];
  if(trafficLayer)trafficLayer.clearLayers();trafficSegments=[];liveTrafficRouteSummary=null;
- infrastructureItems=[];infrastructureLoaded=false;trafficAnalysisLoaded=false;fuelAnalysisLoaded=false;reportRevision++;
+ infrastructureItems=[];trafficAnalysisLoaded=false;fuelAnalysisLoaded=false;reportRevision++;
  infrastructureData=emptyGeoJSON();
  if(restStopLayer)restStopLayer.clearLayers();restStopMarkers=[];restStops=[];
  ['infr','fuelOut','restStopsOut','trafficOut'].forEach(id=>{const output=$(id);if(output)output.textContent=''});
@@ -606,65 +632,24 @@ function routeRoads(route){
 function routeRoadMarkup(route){
  const roads=routeRoads(route);
  if(!roads.length)return'<div class="notice warn">Chưa có thông tin tên đường cho tuyến này.</div>';
- const list=roads.map(road=>`<li><button type="button" class="road-item" data-road-name="${esc(road.name)}" aria-label="Xem dữ liệu cho ${esc(road.name)}"><b>${esc(road.name)}</b> — ${fD(road.distance)} · bấm để xem dữ liệu</button></li>`).join('');
+ const list=roads.map(road=>`<li><button type="button" class="road-item" data-road-name="${esc(road.name)}" aria-label="Tra cứu bằng AI: ${esc(road.name)}"><b>${esc(road.name)}</b><span class="road-item-note">${fD(road.distance)} · AI tra cứu</span></button></li>`).join('');
  return`<ol class="n">${list}</ol>`;
 }
 async function showRoadDetails(route,name){
- const output=$('roadDetailOut'),revision=++roadDetailRevision;
- roadResearchRevision++;
- const researchMarkup='<div class="road-info"><button type="button" class="g" data-road-research>AI tra cứu chiều rộng / chiều cao</button><div class="sub">Tìm kiếm web bằng Groq; chỉ gửi tên đường, không gửi tọa độ. Số liệu chỉ được hiển thị khi AI kèm liên kết nguồn chính thức.</div><div data-road-research-output class="sub" aria-live="polite"></div></div>';
- const bindResearchButton=()=>{
-  const button=output.querySelector('[data-road-research]');
-  button.addEventListener('click',()=>researchRoadDetails(name,output,button));
- };
- const officialReferences='<div class="road-info">Nguồn chính thức tham khảo (không cung cấp số đo theo từng đoạn tuyến): <a href="https://drvn.gov.vn/" target="_blank" rel="noopener noreferrer">Cục Đường bộ Việt Nam</a> · <a href="https://vanban.chinhphu.vn/?classid=1&amp;docid=214491&amp;orggroupid=4&amp;pageid=27160" target="_blank" rel="noopener noreferrer">Thông tư 12/2025/TT-BXD</a>. Văn bản quy định khổ giới hạn/tải trọng, không phải cơ sở dữ liệu tọa độ cầu đường.</div>';
- output.innerHTML='<div class="road-info">Đang tra cứu dữ liệu đường "'+esc(name)+'" quanh tuyến...</div>';
- if(directApiFallback){output.innerHTML='<div class="notice warn">Không kết nối được API của ứng dụng để tra dữ liệu đường.</div>';return}
- try{
-  const data=await requestJson('/api/osm/road-details',40000,{
-   method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({name,points:route.points})
-  });
-  if(!isCurrentRoute(route)||revision!==roadDetailRevision)return;
-  const elements=Array.isArray(data.elements)?data.elements:[];
-  const sourceWarnings=Array.isArray(data.warnings)&&data.warnings.length
-   ?'<div class="notice warn">'+data.warnings.map(esc).join(' ')+'</div>':'';
-  if(!elements.length){
-   const searchUrl='https://www.openstreetmap.org/search?query='+encodeURIComponent(name);
-   output.innerHTML='<div class="road-info">'+esc(data.source||'OpenStreetMap')+' chưa có đoạn đường khớp tên này quanh tuyến; không có thông số xác minh được. <a href="'+searchUrl+'" target="_blank" rel="noopener noreferrer">Mở tìm kiếm OpenStreetMap</a>.</div>'+sourceWarnings+researchMarkup+officialReferences;
-   bindResearchButton();
-   return;
-  }
-  const facts=[['width','Chiều rộng mặt đường (OSM)'],['maxheight:physical','Chiều cao tĩnh không (OSM)']];
-  const hasMeasurements=elements.some(element=>element.tags&&['width','maxheight:physical'].some(key=>element.tags[key]));
-  const measurementNotice=hasMeasurements?'':'<div class="notice warn">Nguồn bản đồ không có số đo chiều rộng/chiều cao đã xác minh cho đoạn này. “Chưa có dữ liệu” không có nghĩa là đường không có giới hạn.</div>';
-  output.innerHTML='<div class="notice">Nguồn dữ liệu: '+esc(data.source||'OpenStreetMap')+' (dữ liệu bản đồ cộng đồng), chưa được xác minh bởi cơ quan quản lý đường bộ. Thông số thiếu được ghi rõ, không suy đoán.</div>'+sourceWarnings+measurementNotice+researchMarkup+officialReferences+
-   elements.map(element=>{
-    const tags=element.tags||{},label=tags.name||tags.ref||name;
-    const details=facts.map(([key,title])=>'<div><b>'+esc(title)+':</b> '+esc(tags[key]||'Chưa có dữ liệu')+'</div>').join('');
-    const osmType=element.type==='node'?'node':element.type==='relation'?'relation':'way';
-    const sourceUrl='https://www.openstreetmap.org/'+osmType+'/'+encodeURIComponent(String(element.id));
-    return'<div class="road-info"><b>'+esc(label)+'</b>'+details+'<a href="'+sourceUrl+'" target="_blank" rel="noopener noreferrer">Nguồn OSM: '+esc(osmType)+' '+esc(element.id)+'</a></div>';
-   }).join('');
-  bindResearchButton();
- }catch(error){
-  if(!isCurrentRoute(route)||revision!==roadDetailRevision)return;
-  output.innerHTML='<div class="notice warn">Không tra được dữ liệu đường: '+esc(friendlyError(error,'Dịch vụ tạm thời không phản hồi.'))+'</div>'+researchMarkup;
-  bindResearchButton();
- }
-}
-async function researchRoadDetails(name,container,button){
- const revision=++roadResearchRevision;
- const output=container.querySelector('[data-road-research-output]');
- button.disabled=true;
- output.textContent='Đang tìm trong các nguồn chính thức...';
+ const output=$('roadDetailOut'),revision=++roadDetailRevision,researchRevision=++roadResearchRevision;
+ const isCurrent=()=>isCurrentRoute(route)&&revision===roadDetailRevision&&researchRevision===roadResearchRevision;
+ const card=(content,sources=[])=>'<section class="road-ai-card" aria-live="polite"><div class="road-ai-title"><span>'+esc(name)+'</span><span class="road-ai-badge">AI tra cứu</span></div><p class="road-ai-result">'+esc(content)+'</p>'+
+  (sources.length?'<div class="road-ai-sources">'+sources.map((source,index)=>'<a class="road-ai-source" href="'+esc(source.url)+'" target="_blank" rel="noopener noreferrer">Nguồn '+(index+1)+' ↗</a>').join('')+'</div>':'')+'</section>';
+ output.innerHTML=card('Đang tra cứu thông số...');
+ if(directApiFallback){output.innerHTML=card('Không kết nối được máy chủ AI.');return}
  try{
   await serverConfigReady;
-  if(directApiFallback)throw new Error('Không kết nối được API của ứng dụng.');
+  if(!isCurrent())return;
   if(!serverConfig.groqConfigured)throw new Error('Chưa cấu hình GROQ_API_KEY trên máy chủ hoặc Vercel.');
   const result=await requestJson('/api/ai/road-research',45000,{
    method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({name})
   });
-  if(revision!==roadResearchRevision||!container.isConnected)return;
+  if(!isCurrent())return;
   const allowedSource=source=>{
    try{
     const url=new URL(source.url);
@@ -672,12 +657,9 @@ async function researchRoadDetails(name,container,button){
    }catch{return false}
   };
   const sources=Array.isArray(result.sources)?result.sources.filter(allowedSource):[];
-  output.innerHTML='<div class="road-info" style="white-space:pre-wrap"><b>'+esc(result.provider||'AI tra cứu web')+'</b>\n'+esc(result.answer||'Không có nội dung tổng hợp.')+'</div>'+
-   (sources.length?sources.map((source,index)=>'<div class="road-info"><b>Nguồn ['+(index+1)+']: '+esc(source.title)+'</b><br><a href="'+esc(source.url)+'" target="_blank" rel="noopener noreferrer">Mở nguồn chính thức</a></div>').join(''):'<div class="notice">Không có liên kết nguồn chính thức để xác minh thông số. Không sử dụng số đo nếu thiếu nguồn.</div>');
+  output.innerHTML=card(result.answer||'Dữ liệu chưa được cập nhật trên hệ thống quốc gia.',sources);
  }catch(error){
-  if(revision===roadResearchRevision&&container.isConnected)output.textContent='Không tra cứu được: '+friendlyError(error,'Dịch vụ tìm kiếm tạm thời không phản hồi.');
- }finally{
-  if(revision===roadResearchRevision&&button.isConnected)button.disabled=false;
+  if(isCurrent())output.innerHTML=card(friendlyError(error,'AI tạm thời chưa tra cứu được. Vui lòng thử lại.'));
  }
 }
 function routeAssistantContext(route){
@@ -751,7 +733,6 @@ async function generateTripReport(route){
   if(!isCurrent())return;
   const pending=[];
   if(!trafficAnalysisLoaded)pending.push(scanTraffic(route));
-  if(!infrastructureLoaded)pending.push(scanInfrastructure(route));
   await Promise.all(pending);
   if(!isCurrent())return;
   const facts=tripReportFacts(route);
@@ -769,7 +750,7 @@ async function generateTripReport(route){
  }
 }
 async function askRouteAssistant(route,prompt){
- const buttons=[$('aiAsk'),$('aiInfra'),$('aiFuel')],output=$('aiOut'),question=$('aiQuestion').value.trim();
+ const buttons=[$('aiAsk'),$('aiFuel')],output=$('aiOut'),question=$('aiQuestion').value.trim();
  if(prompt){$('aiQuestion').value=prompt}
  const finalQuestion=prompt||question;
  if(!finalQuestion){output.textContent='Nhập câu hỏi trước khi gửi.';return}
@@ -792,7 +773,7 @@ function renderDetails(route,index){
   <h2>Giao thông trực tiếp</h2>
   <button class="g" id="trafficAnalyze">Cập nhật tình trạng trên tuyến</button>
   <div id="trafficOut" class="sub">Tình trạng giao thông chỉ hiển thị trên tuyến đã chọn.</div>
-  <details id="infraPanel" open><summary>Đường, cầu, hầm và công trình</summary><div class="row"><button class="g" id="infraBtn">Tải dữ liệu công trình</button><button class="g" id="aiInfra">AI tóm tắt</button></div><div id="infr" class="sub">${routeRoadMarkup(route)}<div class="notice">Bấm vào tên đường để tra dữ liệu OpenStreetMap quanh tuyến. Đây là dữ liệu cộng đồng, không thay thế thông tin xác nhận từ cơ quan quản lý đường bộ.</div></div><div id="roadDetailOut" aria-live="polite"></div></details>
+  <details id="infraPanel" open class="road-section"><summary>Tra cứu thông số đường, hầm</summary><div class="sub">Chọn tên đường để AI tra cứu chiều rộng mặt đường và chiều cao tĩnh không.</div><div id="infr">${routeRoadMarkup(route)}</div><div id="roadDetailOut"></div></details>
   <h2>Nhiên liệu</h2><div class="row"><button class="g" id="fuelBtn">Kiểm tra nhiên liệu</button><button class="g" id="aiFuel">AI tóm tắt</button></div><div id="fuelOut" class="sub"></div>
   <h2>Điểm dừng nghỉ</h2><button class="g" id="restStopsBtn">Tìm điểm dừng nghỉ trên tuyến</button><div id="restStopsOut" class="sub"></div>
   <h2>Báo cáo chuyến đi</h2><button class="g" id="reportBtn" type="button">Tạo báo cáo bằng AI</button><div id="aiReportOut" class="notice ai-answer" role="status" style="white-space:pre-wrap">Báo cáo sẽ tự tổng hợp sau khi kiểm tra nhiên liệu.</div>
@@ -802,7 +783,6 @@ function renderDetails(route,index){
   <button class="g" id="aiAsk" type="button">Hỏi trợ lý AI</button><div id="aiOut" class="notice ai-answer" role="status" style="white-space:pre-wrap"></div>
   <button class="big" id="start">Bắt đầu dẫn đường</button><h2>Chỉ dẫn từng chặng</h2>
   <ul class="steps" id="stl">${route.steps.map((step,k)=>`<li data-k="${k}"><div class="ic">${step.icon}</div><div>${esc(step.text)}<br><small>${fD(step.distance)}</small></div></li>`).join('')}</ul>`;
- $('infraBtn').onclick=()=>scanInfrastructure(route);
  $('infr').addEventListener('click',event=>{
   const button=event.target.closest('button[data-road-name]');
   if(button)showRoadDetails(route,button.dataset.roadName);
@@ -812,56 +792,11 @@ function renderDetails(route,index){
  $('fuelBtn').onclick=()=>scanFuel(route);
  $('reportBtn').onclick=()=>generateTripReport(route);
  $('aiAsk').onclick=()=>askRouteAssistant(route);
- $('aiInfra').onclick=()=>analyzeInfrastructureWithAI(route);
  $('aiFuel').onclick=()=>analyzeFuelWithAI(route);
  $('start').onclick=()=>startNavigation(route);
  document.querySelectorAll('#stl li').forEach(item=>item.onclick=()=>{
   const point=route.steps[Number(item.dataset.k)].location;map.setView(point,16);
  });
-}
-async function scanInfrastructure(route){
- infrastructureLoaded=false;
- const output=$('infr'),roadMarkup=routeRoadMarkup(route);
- output.innerHTML=roadMarkup+'<div class="notice">Đang tra cứu cầu, hầm, công trình đang thi công và giao cắt đường sắt...</div>';
- infraLayer.clearLayers();infraMarkers=[];
- if(directApiFallback){infrastructureItems=[];infrastructureLoaded=true;output.innerHTML=roadMarkup+'<div class="notice warn">Không kết nối được API của ứng dụng. Kiểm tra deployment và thử mở /api/health.</div>';return}
- try{
-  const data=await requestJson('/api/osm/infrastructure',35000,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({points:route.points})});
-  if(!isCurrentRoute(route))return;
-  const elements=data.elements||[],seen=new Set(),items=[];
-  elements.forEach(element=>{
-   const tags=element.tags||{},center=element.center||{lat:element.lat,lon:element.lon};
-   const category=tags.railway==='level_crossing'?'Giao cắt đường sắt':tags.bridge||tags.man_made==='bridge'?'Cầu':tags.tunnel?'Hầm':tags.construction||tags.highway==='construction'?'Đang thi công':
-    tags.highway&&['width','maxwidth','maxheight','maxheight:physical','maxweight'].some(key=>tags[key])?'Thông số đường OSM':null;
-   if(!category)return;
-   const key=element.type+':'+element.id;if(seen.has(key))return;seen.add(key);
-   const point=center.lat==null||center.lon==null?null:[Number(center.lat),Number(center.lon)];
-   items.push({category,name:tags.name||tags.ref||'(chưa có tên)',tags,point});
-  });
-  infrastructureItems=items;
-  infrastructureLoaded=true;
-  items.forEach(item=>{
-   if(item.point&&(item.tags.bridge||item.tags.tunnel||item.tags.railway==='level_crossing'||item.tags.construction)){
-    const marker=L.circleMarker(item.point,{radius:7,color:'#fff',weight:2,fillColor:'#a63b24',fillOpacity:.95})
-     .bindPopup(esc(item.category+': '+item.name)).addTo(infraLayer);
-    infraMarkers.push(marker);
-   }
-  });
-  infrastructureData=infrastructureGeoJSON(items);setDriveData('infrastructure',infrastructureData);
-  if(!items.length){output.innerHTML=roadMarkup+'<div class="notice warn">Chưa tìm thấy cầu, hầm, công trình hoặc thông số đường có gắn thẻ gần tuyến. Dữ liệu trống không khẳng định rằng tuyến không có công trình.</div>';return}
-  const list=items.map(item=>{
-   const tags=item.tags;
-   const facts=[
-    'Chiều rộng (OSM): '+(tags.width||'Chưa có dữ liệu'),
-    'Giới hạn chiều rộng (OSM): '+(tags.maxwidth||'Chưa có dữ liệu'),
-    'Chiều cao tĩnh (OSM): '+(tags['maxheight:physical']||'Chưa có dữ liệu'),
-    'Giới hạn chiều cao (OSM): '+(tags.maxheight||'Chưa có dữ liệu')
-   ];
-   [['surface','mặt đường'],['smoothness','độ êm'],['maxspeed','tốc độ tối đa'],['maxweight','giới hạn tải trọng'],['lanes','làn'],['bridge','cầu'],['tunnel','hầm'],['construction','thi công'],['access','quyền lưu thông']].forEach(([key,label])=>{if(tags[key])facts.push(label+': '+tags[key])});
-   return`<li><b>${esc(item.category)} — ${esc(item.name)}</b><br><small>${esc(facts.join(' · '))}</small></li>`;
-  }).join('');
-  output.innerHTML=roadMarkup+`<div class="notice">Tìm thấy ${items.length} mục có thẻ phù hợp gần tuyến. Đây là dữ liệu cộng đồng OpenStreetMap, không phải khảo sát/kiểm định; “Chưa có dữ liệu” không có nghĩa là không có giới hạn hoặc chướng ngại.</div><ul class="n">${list}</ul>`;
- }catch(error){if(!isCurrentRoute(route))return;infrastructureItems=[];infrastructureLoaded=true;output.innerHTML=roadMarkup+'<div class="notice warn">Không tải được dữ liệu công trình: '+esc(friendlyError(error,'Dịch vụ tạm thời không phản hồi.'))+' Danh sách đường vẫn được giữ lại.</div>'}
 }
 async function scanRestStops(route){
  const output=$('restStopsOut');output.textContent='Đang tìm điểm dừng nghỉ trên tuyến...';
@@ -902,15 +837,6 @@ async function scanRestStops(route){
   if(!isCurrentRoute(route))return;
   output.innerHTML='<div class="notice warn">Không tải được dữ liệu điểm dừng nghỉ: '+esc(friendlyError(error,'Dịch vụ tạm thời không phản hồi.'))+'</div>';
  }
-}
-async function analyzeInfrastructureWithAI(route){
- if(!infrastructureLoaded)await scanInfrastructure(route);
- await askRouteAssistant(route,'Tóm tắt cầu, hầm và công trình có trong dữ liệu tuyến. Chỉ nêu mục đã có trong dữ liệu, vị trí tương đối nếu biết, và ghi rõ nếu chưa có dữ liệu.');
-}
-function infrastructureGeoJSON(items){
- return{type:'FeatureCollection',features:items.filter(item=>item.point).map(item=>({
-  type:'Feature',properties:{kind:item.category},geometry:{type:'Point',coordinates:[item.point[1],item.point[0]]}
- }))};
 }
 function isTomTomAuthError(error){
  const message=error&&error.message?error.message:String(error||'');
