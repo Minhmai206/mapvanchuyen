@@ -28,6 +28,10 @@ Thêm tối đa 8 điểm dừng trung gian giữa A và B, rồi dùng nút mũ
 
 Hồ sơ phương tiện được lưu trong `localStorage` của trình duyệt trên thiết bị hiện tại; hồ sơ không đồng bộ lên máy chủ hoặc thiết bị khác. Hồ sơ lưu loại xe, tải trọng, chiều cao và thông số nhiên liệu; hồ sơ đã lưu xuất hiện trực tiếp trong danh sách “Loại phương tiện”.
 
+## Lưu và chia sẻ lộ trình
+
+Sau khi tìm tuyến và chọn phương án, nhập tên rồi bấm “Lưu tuyến đang chọn và tạo mã”. Danh sách tên/mã được lưu trên thiết bị hiện tại; mã `RT1-...` chứa điểm đi, điểm đến, các điểm dừng, thời gian xuất phát và thông số xe để có thể sao chép sang thiết bị khác. Nhập mã vào ô tải lộ trình để tính lại tuyến, tự chọn phương án phù hợp nhất với tuyến đã lưu và mở toàn bộ chỉ dẫn. Vì mã lưu thông tin đầu vào chứ không phải bản chụp tuyến đường, kết quả có thể thay đổi nếu dữ liệu hoặc dịch vụ định tuyến thay đổi.
+
 ## Trợ lý AI
 
 Trợ lý AI xuất hiện trong chi tiết tuyến sau khi chọn tuyến. Báo cáo chuyến đi tổng hợp quãng đường, thời gian, lộ trình, giao thông và nhiên liệu đã tải. Câu hỏi cùng dữ liệu tuyến đã tổng hợp được gửi tới dịch vụ AI; tọa độ GPS không được gửi. AI không tự tạo điểm trên bản đồ hoặc thay đổi tuyến. Phản hồi có thể sai và không thay thế biển báo hoặc xác minh thực địa. Chỉ cần điền `GROQ_API_KEY` trong `.env`; có thể đổi model bằng `GROQ_MODEL`.

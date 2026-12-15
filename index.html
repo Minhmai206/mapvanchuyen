@@ -62,6 +62,12 @@ summary{padding:2px 0;font-size:13px}
 .road-ai-sources{display:flex;flex-wrap:wrap;gap:7px;margin-top:10px}
 .road-ai-source{display:inline-flex;align-items:center;gap:5px;padding:5px 9px;border:1px solid var(--ln);border-radius:8px;background:#fff;color:var(--ol2);font-size:12px;text-decoration:none}
 .road-ai-source:hover{background:#eef5eb;border-color:#a9c1a4}
+.trip-manager{margin-top:16px;padding:12px;border:1px solid var(--ln);border-radius:12px;background:#fff;box-shadow:0 3px 12px rgba(34,55,39,.04)}
+.trip-manager h2{margin-top:0}.trip-code{font-family:Consolas,"Courier New",monospace;font-size:12px}
+.saved-trip{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:8px 0;border-bottom:1px solid var(--ln)}
+.saved-trip:last-child{border-bottom:0}.saved-trip-name{min-width:0;overflow-wrap:anywhere;font-weight:600}
+.saved-trip-actions{display:flex;gap:5px;flex:none}.saved-trip-actions button{padding:5px 8px}
+.trip-status{min-height:18px;margin:6px 0;color:var(--mut);font-size:12px}
 #det>h2,#det>.grid,#det>details,#det>.row,#det>.sub,#det>button,#det>.notice,#det>ul{animation:riseIn .32s ease-out both}
 #det>h2{animation-delay:.02s}#det>.grid{animation-delay:.05s}#det>details{animation-delay:.08s}
 @keyframes riseIn{from{opacity:0;transform:translateY(9px)}to{opacity:1;transform:translateY(0)}}
@@ -109,6 +115,18 @@ summary{padding:2px 0;font-size:13px}
  <button class="big" id="go">Tìm tuyến đường</button>
  <div id="st" role="status" aria-live="polite"></div><div id="res"></div><div id="det"></div>
  <div class="sub">Tuyến ưu tiên thời gian dự kiến. Với xe tải nặng/siêu trường, tải trọng và chiều cao được xét khi dịch vụ định tuyến hỗ trợ; cao tốc được chọn khi phù hợp.</div>
+<section class="trip-manager" aria-labelledby="tripManagerTitle">
+ <h2 id="tripManagerTitle">Lưu và chia sẻ lộ trình</h2>
+ <label for="tripName">Tên lộ trình</label><input id="tripName" maxlength="60" placeholder="VD: Kho Hà Nội - Cảng Hải Phòng">
+ <button class="g big" id="saveTrip" type="button">Lưu tuyến đang chọn và tạo mã</button>
+ <label for="tripCode">Mã lộ trình</label><textarea id="tripCode" class="trip-code" rows="3" readonly placeholder="Chọn một tuyến rồi lưu để tạo mã chia sẻ"></textarea>
+ <button class="g" id="copyTripCode" type="button">Sao chép mã</button>
+ <label for="loadTripCode">Nhập mã để tải lộ trình</label>
+ <textarea id="loadTripCode" class="trip-code" rows="3" maxlength="24000" placeholder="Dán mã lộ trình vào đây"></textarea>
+ <button class="g" id="loadTrip" type="button">Tải lộ trình từ mã</button>
+ <div id="tripStatus" class="trip-status" role="status" aria-live="polite"></div>
+ <h2>Lộ trình đã lưu trên thiết bị</h2><div id="savedTrips"></div>
+</section>
 </div>
 <div id="map">
  <div id="leafletMap"></div><div id="driveMap"></div>
@@ -154,6 +172,7 @@ let directApiFallback=false,serverConfig={tomtomConfigured:false,groqConfigured:
 let infrastructureItems=[],trafficAnalysisLoaded=false,fuelAnalysisLoaded=false,fuelInputRevision=0,reportRevision=0,roadDetailRevision=0,roadResearchRevision=0;
 let routeSearchNotice='';
 const MAX_WAYPOINTS=8,VEHICLE_PROFILE_KEY='transportVehicleProfiles',VEHICLE_PROFILE_PREFIX='profile:';
+const SAVED_TRIPS_KEY='savedRouteTrips',MAX_TRIP_CODE_LENGTH=24000,MAX_SAVED_TRIPS=50;
 const geocodeCache=new Map();
 const now=new Date();now.setMinutes(now.getMinutes()-now.getTimezoneOffset());$('t').value=now.toISOString().slice(0,16);
 
@@ -535,7 +554,8 @@ async function getRoutes(origin,destination,waypoints,departure){
  return result.routes||[];
 }
 $('go').onclick=async()=>{
- const button=$('go');button.disabled=true;directApiFallback=false;$('res').innerHTML='';$('det').innerHTML='';
+ const button=$('go'),autoSelectHint=routeAutoSelectHint;routeAutoSelectHint=null;
+ button.disabled=true;directApiFallback=false;$('res').innerHTML='';$('det').innerHTML='';
  routes=[];selected=-1;clearRoutes();clearMarkers(markers);clearInfrastructure();exitNavigation();
  try{
   if(!map)throw new Error('Bản đồ chưa sẵn sàng. Kiểm tra Internet rồi tải lại trang.');
@@ -575,9 +595,25 @@ $('go').onclick=async()=>{
    card.onkeydown=event=>{if(event.key==='Enter'||event.key===' '){event.preventDefault();chooseRoute(Number(card.dataset.i))}};
   });
   status(`Đã tìm được ${routes.length} tuyến qua ${intermediate.length} điểm dừng. Chọn tuyến để xem chi tiết.`);
-  $('det').innerHTML='<div class="notice">Chọn một phương án ở trên để chỉ hiển thị tuyến đường và hướng dẫn của phương án đó.</div>';
- }catch(error){status(error.message==='Điểm A và B quá gần nhau.'||error.message.includes('phải')||error.message.includes('không hợp lệ')
-  ?error.message:friendlyError(error,'Không tìm được tuyến. Kiểm tra điểm đi, điểm đến và kết nối rồi thử lại.'),true)}
+  if(autoSelectHint){
+   const matchingIndex=routes.map((route,index)=>({route,index})).reduce((best,candidate)=>{
+    const shapeDistance=autoSelectHint.shape.reduce((total,point,pointIndex)=>{
+     const routePoint=candidate.route.points[Math.round(pointIndex*(candidate.route.points.length-1)/(autoSelectHint.shape.length-1))];
+     return total+hav(point,routePoint);
+    },0);
+    const score=shapeDistance+Math.abs(candidate.route.distance-autoSelectHint.distance)*.1+
+     (candidate.route.name===autoSelectHint.routeName?0:100);
+    return score<best.score?{index:candidate.index,score}:best;
+   },{index:0,score:Infinity}).index;
+   chooseRoute(matchingIndex);
+   $('tripStatus').textContent='Đã tải lộ trình. Bản đồ và toàn bộ chỉ dẫn đang hiển thị bên trên.';
+  }else $('det').innerHTML='<div class="notice">Chọn một phương án ở trên để chỉ hiển thị tuyến đường và hướng dẫn của phương án đó.</div>';
+ }catch(error){
+  const message=error.message==='Điểm A và B quá gần nhau.'||error.message.includes('phải')||error.message.includes('không hợp lệ')
+   ?error.message:friendlyError(error,'Không tìm được tuyến. Kiểm tra điểm đi, điểm đến và kết nối rồi thử lại.');
+  status(message,true);
+  if(autoSelectHint)$('tripStatus').textContent='Không tải được lộ trình: '+message;
+ }
  finally{button.disabled=false}
 };
 function chooseRoute(index){
@@ -589,6 +625,125 @@ function chooseRoute(index){
  document.querySelectorAll('.card').forEach((card,i)=>card.classList.toggle('sel',i===index));
  renderDetails(routes[index],index);
 }
+let routeAutoSelectHint=null,savedRouteTrips=[];
+function encodeTripCode(payload){
+ const bytes=new TextEncoder().encode(JSON.stringify(payload));let binary='';
+ for(let i=0;i<bytes.length;i++)binary+=String.fromCharCode(bytes[i]);
+ return'RT1-'+btoa(binary).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'');
+}
+function decodeTripCode(code){
+ const value=String(code||'').trim();
+ if(value.length>MAX_TRIP_CODE_LENGTH||!/^RT1-[A-Za-z0-9_-]+$/.test(value))throw new Error('Mã lộ trình không đúng định dạng hoặc quá dài.');
+ const base64=value.slice(4).replace(/-/g,'+').replace(/_/g,'/'),binary=atob(base64.padEnd(Math.ceil(base64.length/4)*4,'='));
+ const bytes=Uint8Array.from(binary,character=>character.charCodeAt(0));
+ let trip;
+ try{trip=JSON.parse(new TextDecoder().decode(bytes))}catch{throw new Error('Không đọc được dữ liệu trong mã lộ trình.')}
+ if(!trip||trip.v!==1||typeof trip.n!=='string'||!trip.n.trim()||trip.n.length>60||
+    typeof trip.a!=='string'||!trip.a.trim()||trip.a.length>500||
+    typeof trip.b!=='string'||!trip.b.trim()||trip.b.length>500||
+    !Array.isArray(trip.w)||trip.w.length>MAX_WAYPOINTS||
+    trip.w.some(point=>typeof point!=='string'||!point.trim()||point.length>500)||
+    typeof trip.t!=='string'||!Number.isFinite(Date.parse(trip.t))||
+    typeof trip.r!=='string'||trip.r.length>200||
+    !Number.isFinite(trip.d)||trip.d<=0||trip.d>100000000||
+    !Array.isArray(trip.q)||trip.q.length!==5||trip.q.some(point=>
+     !Array.isArray(point)||point.length!==2||!point.every(Number.isFinite)||
+     Math.abs(point[0])>90||Math.abs(point[1])>180)||
+    !trip.c||!['light','heavy','special'].includes(trip.c.vehicleType)){
+  throw new Error('Mã lộ trình thiếu thông tin hoặc không được hỗ trợ.');
+ }
+ const vehicle=trip.c;
+ if(!Number.isFinite(vehicle.weightTonnes)||vehicle.weightTonnes<=0||vehicle.weightTonnes>1000||
+    !Number.isFinite(vehicle.heightMetres)||vehicle.heightMetres<=0||vehicle.heightMetres>20||
+    !Number.isFinite(vehicle.fuelRate)||vehicle.fuelRate<=0||vehicle.fuelRate>200||
+    !Number.isFinite(vehicle.fuelNow)||vehicle.fuelNow<0||
+    !Number.isFinite(vehicle.fuelCapacity)||vehicle.fuelCapacity<=0||vehicle.fuelNow>vehicle.fuelCapacity||
+    !Number.isFinite(vehicle.fuelReserve)||vehicle.fuelReserve<0||vehicle.fuelReserve>vehicle.fuelCapacity){
+  throw new Error('Thông số phương tiện trong mã lộ trình không hợp lệ.');
+ }
+ return trip;
+}
+function createTripPayload(name,route){
+ const vehicle=readVehicleProfileForm(),departure=new Date($('t').value);
+ return{v:1,n:name,a:$('a').value.trim(),b:$('b').value.trim(),w:getWaypointValues(),
+  t:departure.toISOString(),r:route.name,d:route.distance,
+  q:Array.from({length:5},(_,index)=>route.points[Math.round(index*(route.points.length-1)/4)]),c:vehicle};
+}
+function persistSavedTrips(){
+ localStorage.setItem(SAVED_TRIPS_KEY,JSON.stringify(savedRouteTrips));
+}
+function renderSavedTrips(){
+ const container=$('savedTrips');
+ if(!savedRouteTrips.length){container.innerHTML='<div class="sub">Chưa có lộ trình nào được lưu trên thiết bị này.</div>';return}
+ container.innerHTML=savedRouteTrips.map((trip,index)=>`<div class="saved-trip">
+  <span class="saved-trip-name">${esc(trip.name)}</span><div class="saved-trip-actions">
+   <button class="g" type="button" data-trip-load="${index}">Nạp</button>
+   <button class="g" type="button" data-trip-delete="${index}" aria-label="Xóa ${esc(trip.name)}">Xóa</button>
+  </div></div>`).join('');
+ container.querySelectorAll('[data-trip-load]').forEach(button=>button.onclick=()=>{
+  const trip=savedRouteTrips[Number(button.dataset.tripLoad)];
+  if(trip)loadTripCode(trip.code);
+ });
+ container.querySelectorAll('[data-trip-delete]').forEach(button=>button.onclick=()=>{
+  const index=Number(button.dataset.tripDelete),trip=savedRouteTrips[index];
+  if(!trip)return;
+  savedRouteTrips.splice(index,1);
+  try{persistSavedTrips();renderSavedTrips();$('tripStatus').textContent='Đã xóa "'+trip.name+'" khỏi thiết bị này.'}
+  catch(error){savedRouteTrips.splice(index,0,trip);renderSavedTrips();$('tripStatus').textContent='Không xóa được lộ trình trên thiết bị.'}
+ });
+}
+function loadSavedTrips(){
+ try{
+  const saved=localStorage.getItem(SAVED_TRIPS_KEY),parsed=saved?JSON.parse(saved):[];
+  savedRouteTrips=Array.isArray(parsed)?parsed.filter(trip=>{
+   try{return trip&&typeof trip.name==='string'&&typeof trip.code==='string'&&decodeTripCode(trip.code).n===trip.name}
+   catch{return false}
+  }).slice(0,MAX_SAVED_TRIPS):[];
+  if(!Array.isArray(parsed))$('tripStatus').textContent='Danh sách lộ trình lưu trên thiết bị không đúng định dạng.';
+  else if(savedRouteTrips.length<parsed.length)$('tripStatus').textContent='Một số lộ trình lưu không hợp lệ đã được bỏ qua.';
+ }catch(error){
+  savedRouteTrips=[];$('tripStatus').textContent='Không đọc được lộ trình đã lưu trên thiết bị.';
+ }
+ renderSavedTrips();
+}
+function loadTripCode(code){
+ try{
+  if($('go').disabled)throw new Error('Đang tìm tuyến. Hãy đợi thao tác hiện tại hoàn tất rồi thử lại.');
+  const trip=decodeTripCode(code),departure=new Date(trip.t);
+  $('tripName').value=trip.n;$('tripCode').value=String(code).trim();
+  $('a').value=trip.a;$('b').value=trip.b;renderWaypointInputs(trip.w);
+  $('t').value=new Date(departure.getTime()-departure.getTimezoneOffset()*60000).toISOString().slice(0,16);
+  $('vh').value=trip.c.vehicleType;$('wt').value=trip.c.weightTonnes;$('ht').value=trip.c.heightMetres;
+  $('fuelRate').value=trip.c.fuelRate;$('fuelNow').value=trip.c.fuelNow;
+  $('fuelCapacity').value=trip.c.fuelCapacity;$('fuelReserve').value=trip.c.fuelReserve;
+  ['fuelRate','fuelNow','fuelCapacity','fuelReserve'].forEach(id=>$(id).dispatchEvent(new Event('input',{bubbles:true})));
+  routeAutoSelectHint={routeName:trip.r,distance:trip.d,shape:trip.q};$('tripStatus').textContent='Đang tính lại tuyến và tải chỉ dẫn...';
+  $('go').click();
+ }catch(error){$('tripStatus').textContent=error.message||'Không thể tải mã lộ trình.'}
+}
+$('saveTrip').onclick=()=>{
+ try{
+  if(selected<0||!routes[selected])throw new Error('Hãy tìm và chọn một tuyến đường trước khi lưu.');
+  const name=$('tripName').value.trim();
+  if(!name||name.length>60)throw new Error('Nhập tên lộ trình từ 1 đến 60 ký tự.');
+  const code=encodeTripCode(createTripPayload(name,routes[selected]));
+  if(code.length>MAX_TRIP_CODE_LENGTH)throw new Error('Mã lộ trình quá dài. Hãy rút gọn tên hoặc các địa điểm.');
+  const updated=savedRouteTrips.filter(trip=>trip.name.toLocaleLowerCase()!==name.toLocaleLowerCase());
+  updated.unshift({name,code});
+  const limited=updated.slice(0,MAX_SAVED_TRIPS);
+  localStorage.setItem(SAVED_TRIPS_KEY,JSON.stringify(limited));savedRouteTrips=limited;
+  $('tripCode').value=code;renderSavedTrips();$('tripStatus').textContent='Đã lưu lộ trình trên thiết bị và tạo mã chia sẻ. Hãy sao chép mã để dùng trên thiết bị khác.';
+ }catch(error){$('tripStatus').textContent=error.message||'Không lưu được lộ trình.'}
+};
+$('copyTripCode').onclick=async()=>{
+ const code=$('tripCode').value;
+ if(!code){$('tripStatus').textContent='Chưa có mã để sao chép. Hãy lưu một tuyến trước.';return}
+ try{
+  await navigator.clipboard.writeText(code);$('tripStatus').textContent='Đã sao chép mã lộ trình.';
+ }catch(error){$('tripStatus').textContent='Không truy cập được clipboard. Hãy chọn và sao chép mã trong ô bên trên.'}
+};
+$('loadTrip').onclick=()=>loadTripCode($('loadTripCode').value);
+loadSavedTrips();
 function routePointAt(route,distance){
  distance=Math.max(0,Math.min(distance,route.cumulative[route.cumulative.length-1]));
  let i=1;while(i<route.cumulative.length-1&&route.cumulative[i]<distance)i++;
